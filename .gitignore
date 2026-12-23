@@ -1,0 +1,42 @@
+# ---- estado de runtime (dados locais do jogador) --------------------------------
+# O diretório state/ precisa existir após clonar/descompactar, por isso os
+# "seeds" (.gitkeep / README) são versionados e o conteúdo gerado não é.
+/state/**
+!/state/README.md
+!/state/.gitkeep
+!/state/game/
+!/state/shared/
+!/state/agents/
+!/state/mods/
+!/state/perf/
+!/state/reports/
+!/state/requests/
+!/state/log/
+!/state/workshop/
+!/state/repos/
+!/state/dev/
+/state/*/**
+!/state/*/.gitkeep
+!/state/shared/seed-*.md
+!/state/dev/README.md
+
+# repositórios git internos das branches de mods
+/state/repos/**
+
+# ---- companion -------------------------------------------------------------------
+/node_modules/
+/workspace/node_modules/
+/workspace/bin/**
+!/workspace/bin/.gitkeep
+/workspace/*.log
+
+# ---- arquivos locais / editor ----------------------------------------------------
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.orig
+*.swp
+.vscode/
+.idea/
+*.log
