@@ -437,8 +437,10 @@ function WG.perf_begin(ctx, opts)
         ctx = ctx or "client",
         started = os.time(),
         deep = opts.deep and true or false,
+        duration = opts.duration or 30,
+        driver = opts.driver or "panel",
     }
-    session.perf:begin({ duration = opts.duration or 30 })
+    session.perf:begin({ duration = session.duration })
     if session.deep then
         pcall(deep_start)
     end
@@ -450,7 +452,9 @@ function WG.perf_recording()
 end
 
 function WG.perf_info()
-    return session ~= nil and { ctx = session.ctx, deep = session.deep, started = session.started } or nil
+    return session ~= nil and
+        { ctx = session.ctx, deep = session.deep, started = session.started,
+          duration = session.duration, driver = session.driver } or nil
 end
 
 function WG.perf_frame(dt)
