@@ -546,7 +546,7 @@ function Perf.diff(a, b)
     line("Entidades acordadas", ea.awake, eb.awake, 0, "", true)
     line("Entidades animadas", ea.animated, eb.animated, 0, "", true)
     line("Luzes", ea.lights, eb.lights, 0, "", true)
-    line("Memória Lua", (a.lua_mem_kb or 0) / 1024, (b.lua_mem_kb or 0) / 1024, 1, "MB", true)
+    line("Memória Lua", a.lua_mem_kb and a.lua_mem_kb / 1024 or nil, b.lua_mem_kb and b.lua_mem_kb / 1024 or nil, 1, "MB", true)
     local ma, mb = {}, {}
     for _, r in ipairs(a.mods_cpu or {}) do
         ma[r.mod] = r.ms_per_s

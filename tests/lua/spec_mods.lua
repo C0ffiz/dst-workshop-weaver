@@ -71,20 +71,22 @@ T.test("mods: filtro por tipo, origem, grupo, etiqueta, situação, texto e ocul
         entry("workshop-2", { title = "Beta", groups = { "base" }, out_of_date = true }),
         entry("meu_mod", { title = "Gamma", hidden = true, known_bad = true }),
         entry("wwb-ws9-x", { title = "Delta", enabled = true }),
+        entry("off_mod", { title = "Epsilon" }),
     }
-    T.eq(#Mods.filter(list), 3)
-    T.eq(#Mods.filter(list, { hidden = true }), 4)
+    T.eq(#Mods.filter(list), 4, "só o oculto some")
+    T.eq(#Mods.filter(list, { hidden = true }), 5)
     T.eq(#Mods.filter(list, { kind = "client" }), 1)
-    T.eq(#Mods.filter(list, { kind = "all" }), 3)
+    T.eq(#Mods.filter(list, { kind = "all" }), 4)
     T.eq(#Mods.filter(list, { source = "branch" }), 1)
     T.eq(#Mods.filter(list, { group = "base" }), 2)
     T.eq(#Mods.filter(list, { tag = "hud" }), 1)
     T.eq(#Mods.filter(list, { status = "fav" }), 1)
-    T.eq(#Mods.filter(list, { status = "active" }), 3, "ligado, atualização pendente")
-    T.eq(#Mods.filter(list, { status = "off" }), 1)
+    T.eq(#Mods.filter(list, { status = "active" }), 4, "ligados, atualização e falha contam como ativos")
+    T.eq(#Mods.filter(list, { status = "off" }), 1, "só o Epsilon")
     T.eq(#Mods.filter(list, { status = "update" }), 1)
     T.eq(#Mods.filter(list, { q = "beta alfa" }), 0)
     T.eq(#Mods.filter(list, { q = "beta" }), 1)
+    T.eq(#Mods.filter(list, { q = "epsilon" }), 1)
     T.eq(#Mods.filter(list, { group = "base", q = "alfa" }), 1)
     T.eq(#Mods.filter(list, { hidden = true, status = "bad" }), 1)
 end)

@@ -12,8 +12,8 @@ ler este arquivo primeiro, depois `docs/ARCHITECTURE.md` e `AGENTS.md`.
 | --- | --- | --- |
 | P0 — Pesquisa e notas | concluída | `docs/RESEARCH-NOTES.md` |
 | P1 — Arquitetura e contratos | concluída | `docs/ARCHITECTURE.md`, `docs/BRIDGE-PROTOCOL.md` |
-| P2 — Núcleo Lua puro (testável fora do jogo) | **em andamento (próximo passo)** | `scripts/ww_*.lua`, `tests/lua/` |
-| P3 — Lado do jogo (motor + interface) | planejada | `modinfo.lua`, `modmain.lua` |
+| P2 — Núcleo Lua puro (testável fora do jogo) | concluída (56 testes verdes em Lua 5.1 e LuaJIT) | `scripts/ww_*.lua`, `tests/lua/` |
+| P3 — Lado do jogo (motor + interface) | **em andamento (próximo passo)** | `modinfo.lua`, `modmain.lua` |
 | P4 — Companion (CLI + daemon + MCP) | planejada | `workspace/` |
 | P5 — Instruções e adaptadores de IA | planejada | `ai/`, `AGENTS.md`, `CLAUDE.md` |
 | P6 — Instalador e desinstalador | planejada | `install-uninstall.bat` |
@@ -36,7 +36,10 @@ verdade sobre o que existe: o que não está marcado como concluída **não exis
 
 ## O que está verificado de verdade
 
-- Nada além da pesquisa (ver `docs/RESEARCH-NOTES.md`).
+- Os 5 módulos do núcleo (`ww_util`, `ww_store`, `ww_bridge`, `ww_mods`, `ww_perf`)
+  passam em 56 testes automatizados nas duas máquinas Lua usadas pelo jogo
+  (`py tests/lua/run.py`, ver `docs/TESTING.md`).
+- Pesquisa verificada em código do jogo: ver `docs/RESEARCH-NOTES.md`.
 
 ## O que não foi verificado
 
