@@ -6,11 +6,13 @@
 ## Automatizado (roda fora do jogo)
 
 ```bash
-py tests/lua/run.py
+py tests/lua/run.py            # 70 testes nas duas máquinas Lua do jogo
+node tests/node/smoke.mjs      # 32 verificações do ciclo completo do companheiro
+node tests/node/mcp-smoke.mjs  # 17 verificações do servidor MCP (protocolo real)
 ```
 
-- **70 testes verdes** nas duas máquinas Lua usadas pelo jogo (Lua 5.1 e LuaJIT 2.1,
-  via `lupa` — instalar com `py -m pip install --target <pasta> lupa` e `set WW_LUPA_DIR=<pasta>`).
+- Testes Lua precisam do `lupa` (`py -m pip install --target <pasta> lupa` e `set WW_LUPA_DIR=<pasta>`);
+  testes Node usam só biblioteca padrão e rodam em `state` temporário.
 - Cobertura por módulo:
   - `ww_util` — JSON próprio (`{}` × `[]`, ordem estável, UTF-8 intacto inclusive
     chinês/coreano, escapes por byte), arquivos (gravação quase atômica, criação de
@@ -36,7 +38,11 @@ py tests/lua/run.py
   nesta versão), mas layout, foco e controles só com teste visual.
 - **`TheSim:QueryServer` para domínios fora da Klei** — o transporte HTTP do
   companheiro depende disso (opcional; o transporte por arquivos é o principal).
-- **Companheiro (`workspace/`)** — ainda não escrito (P4).
+- **Companheiro (`workspace/`)** — concluído e verificado por fumaça: ciclo completo
+  da caixa de saída ao quadro/caixa de entrada, cadeia de eventos, idempotência do
+  cursor, memória com substituição/adendo, duplicatas, índice, CLI de ponta a ponta
+  e o servidor MCP falando JSON-RPC real. Não foi conectado a uma ferramenta de IA
+  de verdade nem ao jogo rodando (a caixa de saída do teste é escrita à mão).
 - **Servidor dedicado** — o mod não é carregado nele (só-cliente); o teste real é
   entrar num mundo.
 

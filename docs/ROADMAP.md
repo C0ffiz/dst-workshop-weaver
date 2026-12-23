@@ -14,8 +14,8 @@ ler este arquivo primeiro, depois `docs/ARCHITECTURE.md` e `AGENTS.md`.
 | P1 — Arquitetura e contratos | concluída | `docs/ARCHITECTURE.md`, `docs/BRIDGE-PROTOCOL.md` |
 | P2 — Núcleo Lua puro (testável fora do jogo) | concluída (56 testes verdes em Lua 5.1 e LuaJIT) | `scripts/ww_*.lua`, `tests/lua/` |
 | P3 — Lado do jogo (motor + interface) | concluída (código; interface sem teste visual) | `modinfo.lua`, `modmain.lua`, `scripts/ww_env.lua`, `ww_game.lua`, `ww_ui.lua`, `ww_screen.lua` |
-| P4 — Companion (CLI + daemon + MCP) | **em andamento (próximo passo)** | `workspace/` |
-| P5 — Instruções e adaptadores de IA | planejada | `ai/`, `AGENTS.md`, `CLAUDE.md` |
+| P4 — Companion (CLI + daemon + MCP) | concluída (32 + 17 verificações em Node) | `workspace/ww.mjs`, `workspace/lib/`, `workspace/mcp-server.mjs` |
+| P5 — Instruções e adaptadores de IA | **em andamento (próximo passo)** | `ai/`, `AGENTS.md`, `CLAUDE.md`, `.mcp.json` |
 | P6 — Instalador e desinstalador | planejada | `install-uninstall.bat` |
 | P7 — Testes e verificação | planejada | `tests/`, `docs/TESTING.md` |
 
