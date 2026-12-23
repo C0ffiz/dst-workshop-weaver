@@ -102,7 +102,8 @@ T.test("mods: ordenação — favoritos, depois ordem manual, depois título", f
     for i, e in ipairs(list) do
         names[i] = e.name
     end
-    T.eq(names, { "a", "e", "b", "d", "c" })
+    -- favorito (a); depois ordem -1 (e); depois ordem 0 por título (d, c); depois ordem 5 (b)
+    T.eq(names, { "a", "e", "d", "c", "b" })
 end)
 
 T.test("mods: conflitos aponta o que mais de um mod altera", function()
@@ -125,7 +126,7 @@ T.test("mods: conflitos aponta o que mais de um mod altera", function()
     T.eq(so_ab[1].mods, { "A", "B" })
     T.eq(#Mods.conflicts(index, function()
         return false
-    end }), 0)
+    end), 0)
     T.eq(Mods.conflicts(nil), {})
     T.eq(Mods.conflicts({ mods = {} }), {})
     -- o mais compartilhado vem primeiro

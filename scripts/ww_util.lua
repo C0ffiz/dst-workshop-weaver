@@ -13,9 +13,12 @@ local ARRAY_MT = { __ww_array = true }
 -- texto
 ------------------------------------------------------------------
 
+-- Faixas de bytes escritas por extenso de propósito: no Windows, classes como
+-- %c e %s do Lua 5.1 classificam bytes altos (0x80..0xFF) de forma dependente
+-- do runtime, e isso corromperia nomes de mods em chinês, coreano etc.
 function M.trim(s)
     s = tostring(s or "")
-    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+    return (s:gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", ""))
 end
 
 -- tamanho em caracteres (code points), não em bytes
@@ -45,12 +48,47 @@ end
 -- deixa o texto em uma linha só, para listas e títulos
 function M.one_line(s, max)
     s = tostring(s or "")
-    s = s:gsub("\r", ""):gsub("\t", " "):gsub("[\n]+", " ")
+    s = s:gsub("\r", ""):gsub("\t", " "):gsub("[\n]+", " "):gsub(" +", " ")
     s = M.trim(s)
     if max then
         s = M.truncate(s, max)
     end
     return s
+end
+
+-- tira acentos de letras latinas e põe o ASCII em minúsculas; o resto fica como está
+local FOLD = {}
+do
+    local groups = {
+        { "áàâãäå", "a" }, { "ÁÀÂÃÄÅ", "A" }, { "éèêë", "e" }, { "ÉÈÊË", "E" },
+        { "íìîï", "i" }, { "ÍÌÎÏ", "I" }, { "óòôõöø", "o" }, { "ÓÒÔÕÖØ", "O" },
+        { "úùûü", "u" }, { "ÚÙÛÜ", "U" }, { "ýÿ", "y" }, { "Ý", "Y" },
+        { "ç", "c" }, { "Ç", "C" }, { "ñ", "n" }, { "Ñ", "N" },
+        { "š", "s" }, { "Š", "S" }, { "ž", "z" }, { "Ž", "Z" },
+        { "đ", "d" }, { "Đ", "D" }, { "ł", "l" }, { "Ł", "L" },
+        { "æ", "ae" }, { "Æ", "AE" }, { "ß", "ss" },
+    }
+    for _, g in ipairs(groups) do
+        for ch in g[1]:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+            FOLD[ch] = g[2]
+        end
+    end
+end
+
+local function ascii_lower(ch)
+    local b = ch:byte()
+    if b >= 65 and b <= 90 then
+        return string.char(b + 32)
+    end
+    return ch
+end
+
+function M.fold(s)
+    local out = {}
+    for ch in tostring(s or ""):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        out[#out + 1] = FOLD[ch] or ascii_lower(ch)
+    end
+    return table.concat(out)
 end
 
 local function two(n)
@@ -216,7 +254,7 @@ end
 -- Pontos no começo e no fim são removidos (esconder arquivo, "..", fim inválido no Windows).
 function M.safe_key(s)
     s = tostring(s or "")
-    s = s:gsub("[^%w._%-]", function(c)
+    s = s:gsub("[^0-9A-Za-z._%-]", function(c)
         return string.format("_x%02X", c:byte())
     end)
     s = s:gsub("^%.*", ""):gsub("%.*$", "")
@@ -227,10 +265,8 @@ function M.safe_key(s)
 end
 
 function M.slug(s)
-    s = tostring(s or ""):lower()
-    s = s:gsub("[áàâãä]", "a"):gsub("[éèêë]", "e"):gsub("[íìîï]", "i")
-        :gsub("[óòôõö]", "o"):gsub("[úùûü]", "u"):gsub("ç", "c"):gsub("ñ", "n")
-    s = s:gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", "")
+    s = M.fold(s)
+    s = s:gsub("[^0-9A-Za-z]+", "_"):gsub("^_+", ""):gsub("_+$", "")
     return s ~= "" and s or "item"
 end
 
@@ -372,8 +408,13 @@ end
 local ESC = { ['"'] = '\\"', ["\\"] = "\\\\", ["\b"] = "\\b", ["\f"] = "\\f",
               ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 
+-- só bytes de controle ASCII precisam de escape em JSON
+-- bytes 0..31, aspas e barra invertida. Montado por código: um NUL dentro de uma
+-- classe de padrão Lua é lido como fim do padrão (por isso %z para o byte 0).
+local ESCAPE_PATTERN = "[%z" .. string.char(1) .. "-" .. string.char(31) .. string.char(34)
+    .. string.char(92, 92) .. "]"
 local function esc_string(s)
-    return (s:gsub('[%c"\\]', function(c)
+    return (s:gsub(ESCAPE_PATTERN, function(c)
         return ESC[c] or string.format("\\u%04x", c:byte())
     end))
 end
@@ -435,7 +476,7 @@ local function encode(v, depth)
         return "[" .. table.concat(out, ",") .. "]"
     end
     for _, k in ipairs(M.keys(v)) do
-        if v[k] ~= nil and not M.is_null(v[k]) then
+        if v[k] ~= nil then
             out[#out + 1] = '"' .. esc_string(tostring(k)) .. '":' .. encode(v[k], depth + 1)
         end
     end

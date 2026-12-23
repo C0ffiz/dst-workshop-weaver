@@ -25,7 +25,7 @@ T.test("util.json: null e sentinelas de null viram null", function()
     T.eq(U.json_encode({ a = U.null }), '{"a":null}')
     local fake = function() end
     U.game_null = fake
-    T.eq(U.json_encode({ a = fake, b = 1 }), '{"b":1}')
+    T.eq(U.json_encode({ a = fake, b = 1 }), '{"a":null,"b":1}')
     U.game_null = nil
 end)
 
@@ -46,8 +46,18 @@ T.test("util.json: codifica e decodifica de volta (estrutura aninhada)", functio
         },
         count = 2, ratio = 0.25, nothing = nil,
     }
-    local back = U.json_decode(U.json_encode(src))
-    T.eq(back, src)
+    local text = U.json_encode(src)
+    T.ok(text:find("mod 中文", 1, true) ~= nil, "UTF-8 vai inteiro: " .. text)
+    T.eq(U.json_decode(text), src)
+end)
+
+T.test("util.json: sequência de escapes não vira metade de um caractere", function()
+    -- bytes altos (0x80..0xFF) nunca são escapados, em nenhuma máquina
+    for byte = 128, 255 do
+        local s = "a" .. string.char(byte) .. "b"
+        T.eq(U.json_encode(s), '"a' .. string.char(byte) .. 'b"', "byte " .. byte)
+    end
+    T.eq(U.json_encode("a\0b\31c\127"), '"a\\u0000b\\u001fc\127"', "0x7F não precisa de escape em JSON")
 end)
 
 T.test("util.json_parse: escapes unicode, pares substitutos e comentários", function()
@@ -146,8 +156,10 @@ T.test("util.texto: trim, utf8len, truncate, one_line", function()
     T.eq(U.utf8len("ação 中文"), 7)
     T.eq(U.truncate("abcdef", 3), "abc...")
     T.eq(U.truncate("abcdef", 6), "abcdef")
-    T.eq(U.truncate("ação", 3), "açã")
-    T.eq(U.truncate("açãozinha", 4), "ação...")
+    T.eq(U.truncate("ação", 3), "açã...")
+    T.eq(U.truncate("ação", 4), "ação")
+    T.eq(U.truncate("伍迪变身皮肤美化", 5), "伍迪变身皮...")
+    T.eq(U.truncate("伍迪变身皮肤美化", 8), "伍迪变身皮肤美化")
     T.eq(U.one_line("  linha 1\n\tlinha 2  \n"), "linha 1 linha 2")
     T.eq(U.one_line("abc", 2), "ab...")
     T.eq(U.one_line(nil), "")
@@ -166,6 +178,15 @@ T.test("util.texto: fmt_num, ago, slug, safe_key", function()
     T.eq(U.slug("  Meu Mundo: Base principal! "), "meu_mundo_base_principal")
     T.eq(U.slug("açãoção ção"), "acaocao_cao")
     T.eq(U.slug(""), "item")
+    T.eq(U.slug("扫描地图"), "item", "só caracteres não latinos")
+    T.eq(U.slug("伍迪变身皮肤美化 v2"), "v2")
+    -- nomes reais de mods instalados: nada pode ser corrompido
+    T.eq(U.fold("Révolt AÇÃO 中文 Škoda"), "revolt acao 中文 skoda")
+    T.eq(U.fold("伍迪变身皮肤美化"), "伍迪变身皮肤美化")
+    T.eq(U.fold("아이템 자리 지킴이 (Item Slot Keeper)"), "아이템 자리 지킴이 (item slot keeper)")
+    T.eq(U.utf8len("中文"), 2)
+    T.eq(U.utf8len("é"), 1)
+    T.eq(U.trim(" \t\r\nmeio \n"), "meio")
     T.eq(U.safe_key("workshop-123"), "workshop-123")
     T.eq(U.safe_key("a b/c"), "a_x20b_x2Fc")
     T.eq(U.safe_key("../x"), "_x2Fx")

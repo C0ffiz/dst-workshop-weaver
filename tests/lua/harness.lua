@@ -87,6 +87,12 @@ local function traceback(err)
     return tostring(err)
 end
 
+-- usado pelo runner quando um spec nem carrega
+function H.load_error(name, msg)
+    H.fail_count = (H.fail_count or 0) + 1
+    H.errors[#H.errors + 1] = "carregar " .. tostring(name) .. "\n   " .. tostring(msg)
+end
+
 function H.run(prefix)
     local ran = 0
     for _, t in ipairs(H.tests) do

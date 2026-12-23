@@ -57,28 +57,29 @@ T.test("bridge: task exige título e deixa o texto em uma linha", function()
     T.eq(outbox(b.fs)[2].data.kind, "other")
 end)
 
-T.test("bridge: snapshot grava a lista mesmo quando vazia", function()
-    local b = fresh("bridge_snap")
-    b:snapshot({}, { name = "Mundo" })
-    b:snapshot({ { name = "a", kind = "client", enabled = true } })
-    local rows = outbox(b.fs)
-    T.eq(rows[1].data.mods, {})
-    T.eq(rows[1].data.world.name, "Mundo")
-    T.eq(#rows[2].data.mods, 1)
-    T.ok(fs_raw_starts_with_array(b.fs, 1), "lista vazia deve ser [] e não {}")
-end)
-
-function fs_raw_starts_with_array(fs, n)
-    local text = fs:read(Bridge.OUTBOX)
+-- confere no texto bruto que uma lista vazia foi gravada como [] e não como {}
+local function nth_line_has(fs, n, literal)
     local line
-    for l in text:gmatch("[^\n]+") do
+    for l in fs:read(Bridge.OUTBOX):gmatch("[^\n]+") do
         if n == 1 then
             line = l
         end
         n = n - 1
     end
-    return line:find('"mods":%[%]', 1, false) ~= nil
+    return line ~= nil and line:find(literal, 1, true) ~= nil
 end
+
+T.test("bridge: snapshot grava a lista mesmo quando vazia", function()
+    local b = fresh("bridge_snap")
+    b:snapshot({}, { name = "Mundo" })
+    b:snapshot({ { name = "a", kind = "client", enabled = true } }, {})
+    local rows = outbox(b.fs)
+    T.eq(rows[1].data.mods, {})
+    T.eq(rows[1].data.world.name, "Mundo")
+    T.eq(#rows[2].data.mods, 1)
+    T.ok(nth_line_has(b.fs, 1, '"mods":[]'), "lista vazia deve ser [] e não {}")
+    T.ok(nth_line_has(b.fs, 2, '"world":{}'), "objeto vazio deve ser {} e não []")
+end)
 
 T.test("bridge: inbox — não lidas, marcar visto e lembrar na próxima sessão", function()
     local b, fs = fresh("bridge_inbox")
@@ -132,7 +133,7 @@ T.test("bridge: save_perf grava a sessão, o latest.json e avisa", function()
     local row = outbox(fs)[1]
     T.eq(row.kind, "perf.session")
     T.eq(row.data.file, "state/" .. rel)
-    T.eq(row.data.summary.fps_avg, "60")
+    T.eq(row.data.summary.fps_avg, "60.0")
     T.eq(row.data.summary.findings, 1)
     local rel2 = b:save_perf({ ctx = "client", findings = {} }, "2026-01-01_00-00-00_client")
     T.eq(rel2, "perf/sessions/2026-01-01_00-00-00_client.json")

@@ -530,12 +530,12 @@ function Perf.diff(a, b)
         end
         local d = vb - va
         local pct = va ~= 0 and d / va * 100 or 0
-        local mark = ""
+        local text = ("%s: %s → %s%s%s (%s%%)"):format(label, U.fmt_num(va, dec), U.fmt_num(vb, dec),
+            unit ~= "" and " " or "", unit, U.fmt_num(pct, 1))
         if math.abs(d) > 1e-9 and higher_bad ~= nil then
-            local worse = (d > 0) == higher_bad
-            mark = worse and "  (piorou)" or "  (melhorou)"
+            text = text .. "  " .. ((d > 0) == higher_bad and "(piorou)" or "(melhorou)")
         end
-        L[#L + 1] = ("%s: %s → %s %s (%s%%%s)"):format(label, U.fmt_num(va, dec), U.fmt_num(vb, dec), unit, U.fmt_num(pct, 1), mark)
+        L[#L + 1] = text
     end
     local fa, fb = a.frame or {}, b.frame or {}
     line("FPS médio", fa.fps_avg, fb.fps_avg, 1, "fps", false)

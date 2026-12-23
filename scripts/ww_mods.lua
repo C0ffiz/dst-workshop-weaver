@@ -105,10 +105,7 @@ Mods.STATUS_LABEL = {
 ------------------------------------------------------------------
 
 local function norm(s)
-    s = tostring(s or ""):lower()
-    s = s:gsub("[áàâãä]", "a"):gsub("[éèêë]", "e"):gsub("[íìîï]", "i")
-        :gsub("[óòôõö]", "o"):gsub("[úùûü]", "u"):gsub("ç", "c")
-    return (s:gsub("%s+", " "))
+    return (U.fold(s):gsub("[ \t\r\n]+", " "))
 end
 
 function Mods.search_text(e)
@@ -135,32 +132,32 @@ function Mods.matches(e, q)
 end
 
 -- f = { kind, source, group, tag, status, q, hidden }
+-- Sem filtro, mods marcados como ocultos não aparecem; passe hidden = true para vê-los.
 function Mods.filter(list, f)
+    f = f or {}
     local out = {}
     for _, e in ipairs(list) do
         local keep = true
-        if f then
-            if f.kind and f.kind ~= "all" and e.kind ~= f.kind then
-                keep = false
-            elseif f.source and f.source ~= "all" and e.source ~= f.source then
-                keep = false
-            elseif f.group and f.group ~= "all" and not U.contains(e.groups or {}, f.group) then
-                keep = false
-            elseif f.tag and f.tag ~= "all" and not U.contains(e.tags or {}, f.tag) then
-                keep = false
-            elseif f.status and f.status ~= "all" then
-                if f.status == "fav" then
-                    keep = e.fav and true or false
-                elseif f.status == "active" then
-                    keep = Mods.status(e) ~= "off"
-                elseif Mods.status(e) ~= f.status then
-                    keep = false
-                end
-            elseif not f.hidden and e.hidden then
-                keep = false
-            elseif f.q and f.q ~= "" and not Mods.matches(e, f.q) then
+        if f.kind and f.kind ~= "all" and e.kind ~= f.kind then
+            keep = false
+        elseif f.source and f.source ~= "all" and e.source ~= f.source then
+            keep = false
+        elseif f.group and f.group ~= "all" and not U.contains(e.groups or {}, f.group) then
+            keep = false
+        elseif f.tag and f.tag ~= "all" and not U.contains(e.tags or {}, f.tag) then
+            keep = false
+        elseif f.status and f.status ~= "all" then
+            if f.status == "fav" then
+                keep = e.fav and true or false
+            elseif f.status == "active" then
+                keep = Mods.status(e) ~= "off"
+            elseif Mods.status(e) ~= f.status then
                 keep = false
             end
+        elseif not f.hidden and e.hidden then
+            keep = false
+        elseif f.q and f.q ~= "" and not Mods.matches(e, f.q) then
+            keep = false
         end
         if keep then
             out[#out + 1] = e

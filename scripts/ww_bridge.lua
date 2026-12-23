@@ -76,7 +76,8 @@ function Bridge:task(title, body, kind, mod)
 end
 
 function Bridge:snapshot(mods, world)
-    return self:emit("mods.snapshot", { mods = mods or U.mark_array({}), world = world or {} })
+    local list = U.mark_array(mods or {})
+    return self:emit("mods.snapshot", { mods = list, world = world or {} })
 end
 
 -- grava uma sessão de desempenho e avisa que ela existe
