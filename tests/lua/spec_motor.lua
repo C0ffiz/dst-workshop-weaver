@@ -370,7 +370,7 @@ end)
 ------------------------------------------------------------------
 
 T.test("motor: arquivos do jogo compilam (sintaxe Lua 5.1)", function()
-    for _, rel in ipairs({ "ww_ui.lua", "ww_screen.lua", "modmain.lua" }) do
+    for _, rel in ipairs({ "modinfo.lua", "ww_ui.lua", "ww_screen.lua", "modmain.lua" }) do
         local path = WW_SCRIPTS_DIR .. "/" .. rel
         local f = io.open(path, "rb")
         if f then
@@ -382,4 +382,32 @@ T.test("motor: arquivos do jogo compilam (sintaxe Lua 5.1)", function()
             T.ok(true, rel .. " ainda não existe (etapa futura)")
         end
     end
+end)
+
+T.test("motor: modinfo executa em ambiente limpo e define os campos mínimos", function()
+    local f = io.open(WW_SCRIPTS_DIR .. "/../modinfo.lua", "rb")
+    if f == nil then
+        T.ok(false, "modinfo.lua não encontrado")
+        return
+    end
+    local text = f:read("*a")
+    f:close()
+    local fn = assert(loadstring(text, "@modinfo.lua"))
+    local env = { ChooseTranslationTable = function(t) return t[1] end, locale = "pt" }
+    setfenv(fn, env)
+    fn()
+    T.eq(env.name, "Workshop Weaver")
+    T.eq(env.api_version, 10)
+    T.eq(env.client_only_mod, true)
+    T.eq(env.all_clients_require_mod, false)
+    T.ok(type(env.version) == "string" and #env.version > 0)
+    T.ok(type(env.description) == "string" and #env.description > 0)
+    T.ok(type(env.configuration_options) == "table")
+    local names = {}
+    for _, opt in ipairs(env.configuration_options) do
+        T.ok(type(opt.name) == "string" and #opt.name > 0, "opção sem name")
+        T.ok(opt.default ~= nil, "opção sem default: " .. tostring(opt.name))
+        names[#names + 1] = opt.name
+    end
+    T.eq(names, { "KEY_PANEL", "MENU_BUTTON", "POLL_INTERVAL", "CENSUS_INTERVAL", "DEEP_PROFILE" })
 end)
