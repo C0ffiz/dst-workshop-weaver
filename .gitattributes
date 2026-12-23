@@ -1,0 +1,11 @@
+# Fins de linha determinísticos: texto em LF no repositório e na cópia de trabalho,
+# exceto scripts do Windows, que precisam de CRLF para rótulos e GOTO funcionarem.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.png binary
+*.tex binary
+*.zip binary
+*.dyn binary

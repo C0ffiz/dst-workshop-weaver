@@ -11,8 +11,8 @@ ler este arquivo primeiro, depois `docs/ARCHITECTURE.md` e `AGENTS.md`.
 | Parte | Situação | Onde |
 | --- | --- | --- |
 | P0 — Pesquisa e notas | concluída | `docs/RESEARCH-NOTES.md` |
-| P1 — Arquitetura e contratos | **em andamento (próximo passo)** | `docs/ARCHITECTURE.md` |
-| P2 — Núcleo Lua puro (testável fora do jogo) | planejada | `scripts/ww_*.lua`, `tests/lua/` |
+| P1 — Arquitetura e contratos | concluída | `docs/ARCHITECTURE.md`, `docs/BRIDGE-PROTOCOL.md` |
+| P2 — Núcleo Lua puro (testável fora do jogo) | **em andamento (próximo passo)** | `scripts/ww_*.lua`, `tests/lua/` |
 | P3 — Lado do jogo (motor + interface) | planejada | `modinfo.lua`, `modmain.lua` |
 | P4 — Companion (CLI + daemon + MCP) | planejada | `workspace/` |
 | P5 — Instruções e adaptadores de IA | planejada | `ai/`, `AGENTS.md`, `CLAUDE.md` |
