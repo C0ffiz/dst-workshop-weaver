@@ -15,9 +15,9 @@ ler este arquivo primeiro, depois `docs/ARCHITECTURE.md` e `AGENTS.md`.
 | P2 — Núcleo Lua puro (testável fora do jogo) | concluída (56 testes verdes em Lua 5.1 e LuaJIT) | `scripts/ww_*.lua`, `tests/lua/` |
 | P3 — Lado do jogo (motor + interface) | concluída (código; interface sem teste visual) | `modinfo.lua`, `modmain.lua`, `scripts/ww_env.lua`, `ww_game.lua`, `ww_ui.lua`, `ww_screen.lua` |
 | P4 — Companion (CLI + daemon + MCP) | concluída (32 + 17 verificações em Node) | `workspace/ww.mjs`, `workspace/lib/`, `workspace/mcp-server.mjs` |
-| P5 — Instruções e adaptadores de IA | **em andamento (próximo passo)** | `ai/`, `AGENTS.md`, `CLAUDE.md`, `.mcp.json` |
-| P6 — Instalador e desinstalador | planejada | `install-uninstall.bat` |
-| P7 — Testes e verificação | planejada | `tests/`, `docs/TESTING.md` |
+| P5 — Instruções e adaptadores de IA | concluída | `ai/`, `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `docs/AI-SETUP.md` |
+| P6 — Instalador e desinstalador | concluída (modo `check` exercitado; `install` mexe em config global e espera o usuário rodar) | `install-uninstall.bat` |
+| P7 — Testes e verificação | contínua (70 Lua + 32 Node + 17 MCP verdes; falta teste visual no jogo) | `tests/`, `docs/TESTING.md` |
 
 Cada parte é commitada e enviada assim que fica coerente. A tabela acima é a fonte da
 verdade sobre o que existe: o que não está marcado como concluída **não existe ainda**.
@@ -31,8 +31,8 @@ verdade sobre o que existe: o que não está marcado como concluída **não exis
    `ww_ui`, `ww_screen`).
 4. **P4** — `workspace/`: CLI `ww`, processamento da ponte, servidor MCP `dst_mod_bridge`.
 5. **P5** — documentos canônicos em `ai/` e arquivos gerados para cada ferramenta de IA.
-6. **P6** — `install-uninstall.bat` (com modo de simulação).
-7. **P7** — testes automatizados e carga do mod num servidor dedicado real.
+6. ~~**P6** — `install-uninstall.bat`~~ concluída.
+7. Teste visual da interface no cliente e ajustes (ver `docs/TESTING.md`).
 
 ## O que está verificado de verdade
 
