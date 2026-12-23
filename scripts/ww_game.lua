@@ -438,6 +438,7 @@ function WG.perf_begin(ctx, opts)
         started = os.time(),
         deep = opts.deep and true or false,
     }
+    session.perf:begin({ duration = opts.duration or 30 })
     if session.deep then
         pcall(deep_start)
     end
@@ -495,7 +496,9 @@ function WG.perf_end(extra)
         local base_n = snap and snap.n or 0
         local dt = s.t - base_t
         local dn = s.n - base_n
-        if dt > 0 then
+        -- inclui quem teve chamadas na janela mesmo com tempo ~0: some com
+        -- o custo, não com a atribuição.
+        if dt > 0 or dn > 0 then
             rows[#rows + 1] = {
                 mod = s.mod,
                 ms_per_s = dt / math.max(period, 0.2) * 1000,

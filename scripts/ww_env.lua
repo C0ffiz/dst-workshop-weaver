@@ -163,6 +163,9 @@ local function build_entry(store, name, ctx, slot_sets, dl)
     e.known_bad = idx_ok and known_bad or false
     e.load_failed = info ~= nil and info.failed and true or false
 
+    -- padrões antes do catálogo: toda entrada tem os mesmos campos
+    e.fav, e.tags, e.groups, e.order, e.note, e.hidden = false, {}, {}, 0, "", false
+
     -- o que o jogador organizou no catálogo tem prioridade na exibição
     if store ~= nil and store.cat ~= nil and type(store.cat.mods) == "table" then
         local ce = store.cat.mods[name]

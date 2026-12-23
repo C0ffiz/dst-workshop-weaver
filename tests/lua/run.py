@@ -54,6 +54,7 @@ def run_vm(name: str, runtime, specs: list[Path], only: str | None, tmp_root: Pa
     L.execute(
         f'package.path = "{(ROOT / "scripts").as_posix()}/?.lua;{LUA_DIR.as_posix()}/?.lua;" .. package.path\n'
         f'WW_TEST_TMP = "{tmp.as_posix()}"\n'
+        f'WW_SCRIPTS_DIR = "{(ROOT / "scripts").as_posix()}"\n'
     )
     L.execute((LUA_DIR / "harness.lua").read_text(encoding="utf-8"), name="harness.lua")
     harness = L.globals().T
