@@ -1,0 +1,270 @@
+-- ww_reconnect: sair do servidor e voltar a ele sem passar pelo menu, para trocar mods no meio da partida.
+--
+-- A cada recomeço dos scripts o jogo relê a lista de mods e as configurações do disco. É o que
+-- acontece ao trocar de mundo, e aqui é provocado do mesmo jeito que o MigrateToServer do jogo faz.
+--
+-- Medido em 30/12/2026, num servidor de teste e num de verdade:
+-- * Sem sair antes, o pedido novo chega enquanto o servidor ainda guarda o personagem, e ele
+--   recusa (ID_DST_INCOMING_CONNECTIONS_DISABLED). Por isso: sair, esperar, conectar, e insistir.
+-- * As cavernas têm uma senha interna, mesmo que o servidor não tenha nenhuma: quem chama direto
+--   nelas é recusado. Entra-se sempre pela superfície, que manda cada um para onde está o personagem.
+-- * O endereço da superfície só se vê de lá, e some depois de uma reconexão. Por isso ele fica
+--   guardado pela sessão da superfície, que o jogo informa também nas cavernas. A senha nunca: ela
+--   só passa do teclado para o jogo, como na janela dele, e some no recomeço seguinte.
+-- * No meio da partida o c_connect recusa; ele só vale no menu.
+
+local U = require("ww_util")
+local G = require("ww_g")
+
+local M = {}
+
+local FILE = "reconnect_address"    -- o Otimizador do Servidor usa o mesmo arquivo e a mesma marca
+local MARK = "DST_RECONNECT_HOOKED"
+M.WAIT = 1.5                        -- segundos entre sair e pedir para entrar
+M.RETRY = 2
+M.TRIES = 5
+
+local FRESH = 600                   -- por quanto tempo um endereço usado no menu ainda pode ser o deste mundo
+local KEEP = 20                     -- quantos servidores lembrar
+
+-- known[sessão da superfície] = { ip, port, net, pass = tem senha, at }; pending = o último usado no menu
+local known, pending = {}, nil
+
+local function sim() return G.get("TheSim") end
+
+local function valid(a)
+    return type(a) == "table" and type(a.ip) == "string" and a.ip ~= "" and type(a.port) == "number" and a.port > 0
+end
+
+local function read()
+    pcall(function()
+        sim():GetPersistentString(FILE, function(ok, text)
+            local good, t = pcall(U.json_decode, ok and text or "")
+            if good and type(t) == "table" and type(t.known) == "table" then
+                known = {}
+                for session, a in pairs(t.known) do
+                    if type(session) == "string" and valid(a) then
+                        known[session] = a
+                    end
+                end
+                pending = valid(t.pending) and t.pending or nil
+            end
+        end)
+    end)
+end
+
+local function write()
+    local order = {}
+    for session in pairs(known) do order[#order + 1] = session end
+    table.sort(order, function(a, b) return (known[a].at or 0) > (known[b].at or 0) end)
+    for i = KEEP + 1, #order do known[order[i]] = nil end
+    pcall(function() sim():SetPersistentString(FILE, U.json_encode({ known = known, pending = pending }), false) end)
+end
+
+-- a sessão da superfície, que é a do servidor inteiro, e se o jogador está nela
+local function session()
+    local world = G.get("TheWorld")
+    local state = world ~= nil and world.net ~= nil and world.net.components ~= nil and world.net.components.shardstate or nil
+    local id = state ~= nil and state:GetMasterSessionId() or nil
+    if type(id) == "string" and id ~= "" then
+        return id, id == G.call("TheNet", "GetSessionIdentifier")
+    end
+end
+
+local function same(a, b)
+    return a ~= nil and a.ip == b.ip and a.port == b.port and a.net == b.net and a.pass == b.pass
+end
+
+-- o servidor em que o jogador está, ou nil se não dá para saber (ou se o mundo é dele)
+function M.address()
+    if G.call("TheNet", "GetIsClient") ~= true or G.call("TheNet", "GetIsHosting") == true then
+        return nil
+    end
+    local id, surface = session()
+    if id == nil then
+        return nil
+    end
+    read() -- o Otimizador do Servidor também anota
+    local l = G.call("TheNet", "GetServerListing")
+    local found
+    if surface and valid(l) then
+        found = { ip = l.ip, port = l.port, net = l.steamnat == true and l.steamnatstr or "" }
+    elseif pending ~= nil and os.time() - (pending.at or 0) < FRESH and (not valid(l) or l.ip == pending.ip) then
+        found = { ip = pending.ip, port = pending.port, net = pending.net or "", pass = pending.pass }
+    end
+    if found ~= nil then
+        if surface then
+            found.pass = G.call("TheNet", "GetServerHasPassword") == true
+        end
+        if pending ~= nil or not same(known[id], found) then
+            found.at, pending = os.time(), nil
+            known[id] = found
+            write()
+        end
+    end
+    return known[id]
+end
+
+function M.can()
+    return G.get("StartNextInstance") ~= nil and G.get("RESET_ACTION") ~= nil and G.get("staticScheduler") ~= nil and M.address() ~= nil
+end
+
+-- nas cavernas o jogo sempre diz que tem senha (a interna delas): vale o que se viu na superfície
+function M.needs_password()
+    local _, surface = session()
+    if surface then
+        return G.call("TheNet", "GetServerHasPassword") == true
+    end
+    local a = M.address()
+    return a == nil or a.pass ~= false
+end
+
+local function later(seconds, fn)
+    G.get("staticScheduler"):ExecuteInTime(seconds, function() U.safe("reconectar", fn) end)
+end
+
+-- ww_try marca que a entrada é nossa: a troca de mundo do próprio jogo fica como sempre foi
+local function enter(to, password, try)
+    G.get("StartNextInstance")({
+        reset_action = G.get("RESET_ACTION").JOIN_SERVER,
+        serverIp = to.ip, serverPort = to.port, serverPassword = password or "", serverNetId = to.net or "",
+        ww_try = try,
+    })
+end
+
+-- a janela de senha do próprio jogo
+function M.ask_password(on_ok, on_cancel)
+    local screen_class = require("screens/redux/inputdialog")
+    local S = G.get("STRINGS").UI.SERVERLISTINGSCREEN
+    local fe = G.get("TheFrontEnd")
+    local s
+    local function ok()
+        local typed = s:GetActualString()
+        fe:PopScreen(s)
+        U.safe("senha", on_ok, typed)
+    end
+    s = screen_class(S.PASSWORDREQUIRED, {
+        { text = S.JOIN, cb = ok },
+        { text = S.CANCEL, cb = function()
+            fe:PopScreen(s)
+            if on_cancel ~= nil then
+                U.safe("senha", on_cancel)
+            end
+        end },
+    }, true)
+    s.edit_text.OnTextEntered = function()
+        if s:GetActualString() ~= "" then
+            ok()
+        else
+            s.edit_text:SetEditing(true)
+        end
+    end
+    if G.call("Profile", "GetShowPasswordEnabled") ~= true then
+        s.edit_text:SetPassword(true)
+    end
+    fe:PushScreen(s)
+    s.edit_text:SetForceEdit(true)
+    s.edit_text:OnControl(G.get("CONTROL_ACCEPT"), false)
+    return s
+end
+
+local function leave(to, password)
+    local player = G.get("ThePlayer")
+    local show, save = G.get("ShowLoading"), G.get("SerializeUserSession")
+    if show ~= nil then
+        pcall(show)
+    end
+    if player ~= nil and save ~= nil then
+        pcall(save, player) -- guarda o mapa já visto, como o jogo faz ao trocar de mundo
+    end
+    G.get("TheNet"):Disconnect(true)
+    later(M.WAIT, function() enter(to, password, 1) end)
+end
+
+-- Pede a senha antes de sair: quem cancelar continua no mundo. before(continuar) grava o que faltar.
+function M.start(before)
+    local to = M.address()
+    if to == nil then
+        return false
+    end
+    local function go(password)
+        if before ~= nil then
+            before(function() leave(to, password) end)
+        else
+            leave(to, password)
+        end
+    end
+    if M.needs_password() then
+        M.ask_password(go)
+    else
+        go("")
+    end
+    return true
+end
+
+-- Chamada ao carregar o mod, no menu e no mundo.
+function M.install()
+    read()
+    if rawget(_G, MARK) then
+        return
+    end
+    rawset(_G, MARK, true)
+
+    local set, actions = G.get("Settings"), G.get("RESET_ACTION")
+    local joining = type(set) == "table" and actions ~= nil and set.reset_action == actions.JOIN_SERVER
+
+    -- No menu: o endereço usado, pela lista ou pelo console, é o da superfície. Só ali: depois, o jogo
+    -- conecta sozinho às cavernas. O c_connect nasce depois dos mods, mas passa por StartClient.
+    local function note(ip, port, id, pass)
+        if ip ~= nil and tonumber(port) ~= nil then
+            pending = { ip = ip, port = tonumber(port), net = type(id) == "string" and id or "", pass = pass, at = os.time() }
+            write()
+        end
+    end
+    local net, join = G.get("TheNet"), G.get("JoinServer")
+    local class = net ~= nil and getmetatable(net) or nil
+    local connect = class ~= nil and type(class.__index) == "table" and class.__index.StartClient or nil
+    if not joining and type(connect) == "function" then
+        class.__index.StartClient = function(self, ip, port, guid, password, id, ...)
+            local ok = connect(self, ip, port, guid, password, id, ...)
+            if ok and type(ip) == "string" then
+                U.safe("endereço", note, ip, port, id, password ~= nil and password ~= "")
+            end
+            return ok
+        end
+    end
+    if not joining and type(join) == "function" then
+        G.set("JoinServer", function(server, ...)
+            if valid(server) then
+                U.safe("endereço", note, server.ip, server.port, server.steamnat == true and server.steamnatstr or "", server.has_password == true)
+            end
+            return join(server, ...)
+        end)
+    end
+    if G.get("staticScheduler") ~= nil then
+        later(5, M.address) -- já no mundo, anota de quem é o endereço
+    end
+
+    local refused = G.get("OnNetworkDisconnect")
+    if not joining or set.ww_try == nil or type(refused) ~= "function" then
+        return
+    end
+    local to = { ip = set.serverIp, port = set.serverPort, net = set.serverNetId }
+    G.set("OnNetworkDisconnect", function(message, ...)
+        local args, n = { ... }, select("#", ...)
+        local function give_up()
+            return refused(message, unpack(args, 1, n))
+        end
+        if message == "ID_DST_INCOMING_CONNECTIONS_DISABLED" and set.ww_try < M.TRIES then
+            return later(M.RETRY, function() enter(to, set.serverPassword, set.ww_try + 1) end)
+        elseif message == "ID_INVALID_PASSWORD" then
+            local ok = pcall(M.ask_password, function(password) enter(to, password, set.ww_try) end, give_up)
+            if ok then
+                return
+            end
+        end
+        return give_up()
+    end)
+end
+
+return M

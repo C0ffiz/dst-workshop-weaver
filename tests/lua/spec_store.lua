@@ -57,6 +57,16 @@ T.test("store: catalog.json corrompido não derruba; volta ao padrão e registra
     T.eq(s2.cat.groups, {})
 end)
 
+T.test("store: queda no meio da gravação volta pela cópia", function()
+    local fs = U.fs(T.tmpdir("store_copia") .. "/")
+    local s = Store.new(fs)
+    s:toggle_in("a", "tags", "hud")
+    for _, broken in ipairs({ "", '{"rev":3,"mods":{"a":{"ta' }) do
+        fs:write("catalog.json", broken)
+        T.eq(Store.new(fs).cat.mods.a.tags, { "hud" })
+    end
+end)
+
 T.test("store: sync relê quando outra ponta mudou o arquivo", function()
     local dir = T.tmpdir("store_sync") .. "/"
     local s = Store.new(U.fs(dir .. "/"))
@@ -123,6 +133,7 @@ T.test("store: falha de gravação vira erro registrado e não quebra", function
 end)
 
 T.test("store: read_json devolve nil para arquivo ausente ou inválido", function()
+    T.tmpdir("store_json/shared")
     local s = fresh("store_json")
     T.eq(s:read_board(), nil)
     s.fs:write("shared/board.json", "lixo")
@@ -153,4 +164,23 @@ T.test("store: tarefas ordenadas por situação e depois por mais recente", func
     T.eq(c.done, 1)
     T.eq(#Store.tasks_array(nil), 0)
     T.eq(#Store.tasks_array(board, "done"), 1)
+end)
+
+T.test("store: perfil salva, troca o conteúdo, ordena e apaga", function()
+    local s = fresh("store_perfis")
+    local id = s:profile_save("Só HUD", { "a" })
+    T.eq(id, "so_hud")
+    T.eq(s:profile_named("só hud"), id)
+    s:profile_save("Só HUD", { "a", "b" }, id)
+    s:profile_save("Como estava antes", { "c" }, s.PREVIOUS)
+    s:profile_save("Zeladoria", {})
+    local names = {}
+    for i, p in ipairs(s:profiles_sorted()) do names[i] = p.value.name end
+    T.eq(names, { "Só HUD", "Zeladoria", "Como estava antes" })
+    T.eq(#s.cat.profiles[id].mods, 2)
+    s:profile_delete(id)
+    local again = Store.new(s.fs)
+    T.eq(again.cat.profiles[id], nil)
+    T.eq(#again:profiles_sorted(), 2)
+    T.eq(s:profile_save("  ", {}), nil)
 end)

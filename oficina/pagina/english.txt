@@ -1,0 +1,27 @@
+Workshop Weaver
+
+[b]Manage your mods without leaving the game, and change them in the middle of a match.[/b] Turn on, turn off, configure, organize, update, and find out which mod is slowing down or crashing your game.
+
+Client only: it runs on your computer and works on any server that allows client mods. Nobody else needs it.
+
+[h1]Change mods in the middle of a game[/h1]
+Playing on someone's server and want to turn a mod on or off? Do it right there and click [b]Reconnect and apply[/b]. You leave and come back to the same place with the mods already changed, in about 20 seconds and without the main menu. It works from the caves too. If the server has a password, the game asks for it again; the Weaver never saves it.
+
+[h1]What it does[/h1]
+[list]
+[*][b]Mods[/b]: turn on, turn off and configure, with a warning when one mod needs another. Favorites, tags, notes, groups that turn on together, and [b]profiles[/b] that swap the whole set at once.
+[*][b]Workshop[/b]: see which mods have a new version and update one or all of them.
+[*][b]Performance[/b]: measures how much of each frame goes to the engine, the game and each mod, and tells you what is out of the ordinary.
+[*][b]Diagnostics[/b]: when a mod crashes the game, see which one it was. The game's own error screen gets a button that turns off only that mod.
+[*][b]Klei session[/b]: renews itself if it expires while you play. Without that, going to the caves ends in a black screen.
+[/list]
+
+[h1]How to open[/h1]
+By the button in the main menu, by the pause menu, or with the [b]\[/b] key, which you can change in Settings. In all 11 languages of the game.
+
+[h1]Good to know[/h1]
+[list]
+[*]Server mods are turned on per world, in the worlds you host. On someone else's server, only your own client mods change.
+[*]Your lists, profiles and measurements stay on your computer.
+[*]The [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub version[/url] adds Workshop search inside the game, your own edited versions of mods, and AI assistants, with a small program that runs outside the game. Its documentation is in Portuguese. With both installed, only the GitHub one works.
+[/list]

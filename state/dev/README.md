@@ -1,10 +1,3 @@
-# state/dev/ — canal de desenvolvimento (desligado por padrão)
+# Rodar Lua no jogo
 
-Com este canal ligado, o mod em execução lê `state/dev/exec.lua` (se existir), executa o
-arquivo no ambiente do jogo e grava o resultado em `state/dev/exec.result.txt`. Serve para
-uma IA ou para quem desenvolve testar trechos de Lua no cliente em execução.
-
-Ligar: `node workspace/ww.mjs dev on` (cria `state/dev/ENABLE`).
-Desligar: `node workspace/ww.mjs dev off`.
-
-Sem o arquivo `ENABLE`, nada aqui é lido ou executado pelo jogo.
+Por aqui uma IA manda um trecho de Lua para o jogo aberto e recebe o resultado (`ww_game_exec`). Vem desligado. Só o jogador liga, em Weaver > Ajustes, e vale o mesmo cuidado do console do jogo: ligue enquanto trabalha com uma IA em que confia.

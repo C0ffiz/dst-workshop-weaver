@@ -3,45 +3,26 @@
 -- erro: chame sempre dentro de U.safe. Testável: ww_game.bind() injeta falsos.
 
 local U = require("ww_util")
+local tr = require("ww_lang").tr
+local G = require("ww_g")
 local Perf = require("ww_perf")
+local Profiler = require("ww_profiler")
 
-local G = type(GLOBAL) == "table" and GLOBAL or _G
+local WG = {}
+WG.bind = G.bind -- os testes trocam os objetos do jogo por falsos
+local game = G.get
 
-local WG = { overrides = {} }
-
--- Substitui por inteiro (não mescla): cada teste começa do zero.
-function WG.bind(t)
-    WG.overrides = {}
-    for k, v in pairs(t or {}) do
-        WG.overrides[k] = v
-    end
-end
-
-local function game(k)
-    return WG.overrides[k] ~= nil and WG.overrides[k] or G[k]
-end
-
-------------------------------------------------------------------
--- atribuição de origem pelo caminho do arquivo
-------------------------------------------------------------------
-
-local SRC_MOD = "mods[/\\]([^/\\]+)"
-local SRC_FILE = "([^/\\]+)%.lua"
-
-function WG.mod_from_source(src)
-    return tostring(src or "?"):match(SRC_MOD) or "game"
-end
-
-function WG.file_from_source(src)
-    return tostring(src or "?"):match(SRC_FILE) or "?"
-end
+WG.mod_from_source = Profiler.mod_from_source
+WG.file_from_source = Profiler.file_from_source
 
 ------------------------------------------------------------------
 -- ações de gerenciamento
 ------------------------------------------------------------------
 
 -- trava a pasta de mods, relê os modinfo e destrava (padrão da tela de mods).
-function WG.refresh_mod_info()
+-- only_new: lê só pastas que o jogo ainda não conhece. Dentro de um mundo é o
+-- único jeito seguro: reler um mod que mudou de versão apaga as opções dele.
+function WG.refresh_mod_info(only_new)
     local sim, idx = game("TheSim"), game("KnownModIndex")
     if sim == nil or idx == nil then
         return false, "sem motor"
@@ -49,7 +30,15 @@ function WG.refresh_mod_info()
     local locked = false
     local ok, err = pcall(function()
         locked = sim:TryLockModDir() and true or false
-        idx:UpdateModInfo()
+        if not only_new then
+            idx:UpdateModInfo()
+            return
+        end
+        for _, name in ipairs(sim:GetModDirectoryNames()) do
+            if idx.savedata.known_mods[name] == nil then
+                idx:UpdateSingleModInfo(name)
+            end
+        end
     end)
     if locked then
         pcall(sim.UnlockModDir, sim)
@@ -173,15 +162,16 @@ function WG.world_state()
     return out
 end
 
--- c = { total, awake, animated, lights, networked, near, top }
--- animated é aproximado: tem animstate e está acordado.
+-- c = { total, awake, animated, lights, networked, near, ui, top }
+-- Só o que está no mundo. Cada peça de interface também é uma entidade para o jogo,
+-- e com muitos mods são milhares: vão à parte, em ui.
 function WG.census(radius)
-    local ents = G.Ents or game("Ents")
+    local ents = game("Ents")
     if ents == nil then
         return nil
     end
     radius = radius or 30
-    local total, awake, animated, lights, networked, near = 0, 0, 0, 0, 0, 0
+    local total, awake, animated, lights, networked, near, ui = 0, 0, 0, 0, 0, 0, 0
     local by_prefab = {}
     local px, pz = nil, nil
     local player = game("ThePlayer")
@@ -192,11 +182,13 @@ function WG.census(radius)
         end
     end
     for _, inst in pairs(ents) do
-        if type(inst) == "table" and inst.IsValid and inst:IsValid() then
+        if type(inst) == "table" and inst.widget ~= nil then
+            ui = ui + 1
+        elseif type(inst) == "table" and inst.IsValid and inst:IsValid() then
             total = total + 1
             if inst.IsAsleep and not inst:IsAsleep() then
                 awake = awake + 1
-                if inst.animstate ~= nil then
+                if inst.AnimState ~= nil then
                     animated = animated + 1
                 end
             end
@@ -231,189 +223,36 @@ function WG.census(radius)
     for i = #top, 11, -1 do
         top[i] = nil
     end
-    return U.mark_array({
+    return {
         total = total, awake = awake, animated = animated,
-        lights = lights, networked = networked, near = near,
+        lights = lights, networked = networked, near = near, ui = ui,
         top = U.mark_array(top),
-    })
+    }
 end
 
-------------------------------------------------------------------
--- perfilador de callbacks (atribuição por mod, padrão do claude_bridge)
-------------------------------------------------------------------
+-- Saúde do servidor vista daqui. O jogo publica a nota da simulação do host
+-- (0 bom, 1 razoável, 2 ruim) na lista de jogadores; quem hospeda também
+-- aparece aí. Não é o fps do servidor, que ele não envia aos clientes.
+WG.SERVER_LABEL = { [0] = tr("bom"), [1] = tr("razoável"), [2] = tr("sobrecarregado") }
 
-local stats = {} -- key -> { mod, file, t, n, max, spikes }
-local stats_snapshot = nil
-local profiler_installed = false
-
-local function timed(fn, kind)
-    local dbg = G.debug
-    local src = "?"
-    if dbg ~= nil and type(dbg.getinfo) == "function" then
-        local ok, info = pcall(dbg.getinfo, fn, "S")
-        src = ok and info and info.source or "?"
-    end
-    local mod = WG.mod_from_source(src)
-    local file = kind .. ":" .. WG.file_from_source(src)
-    local key = mod .. "|" .. file
-    return function(a, b, c, d, e, f)
-        local t0 = os.clock()
-        local r1, r2, r3, r4, r5, r6 = fn(a, b, c, d, e, f)
-        local dt = os.clock() - t0
-        local s = stats[key]
-        if s == nil then
-            s = { mod = mod, file = file, t = 0, n = 0, max = 0, spikes = 0 }
-            stats[key] = s
-        end
-        s.t = s.t + dt
-        s.n = s.n + 1
-        if dt > s.max then
-            s.max = dt
-        end
-        if dt >= 0.010 then
-            s.spikes = s.spikes + 1
-        end
-        return r1, r2, r3, r4, r5, r6
-    end
-end
-
-local function wrap_onupdate(obj)
-    local cls = getmetatable(obj)
-    if type(cls) ~= "table" or rawget(cls, "ww_prof") then
-        return obj
-    end
-    local fn = rawget(cls, "OnUpdate")
-    if type(fn) ~= "function" then
-        return obj
-    end
-    rawset(cls, "ww_prof", true)
-    rawset(cls, "OnUpdate", timed(fn, obj._ww_kind or "update"))
-    return obj
-end
-
-local function install_profiler()
-    if profiler_installed then
-        return
-    end
-    local sch = game("scheduler")
-    if sch ~= nil and rawget(sch, "ww_prof") ~= true then
-        rawset(sch, "ww_prof", true)
-        local oldP, oldT = sch.ExecutePeriodic, sch.ExecuteInTime
-        sch.ExecutePeriodic = function(self, period, fn, ...)
-            if type(fn) == "function" then
-                fn = timed(fn, "tarefa")
-            end
-            return oldP(self, period, fn, ...)
-        end
-        sch.ExecuteInTime = function(self, t, fn, ...)
-            if type(fn) == "function" then
-                fn = timed(fn, "tarefa")
-            end
-            return oldT(self, t, fn, ...)
-        end
-    end
-    local ES = game("EntityScript")
-    if ES ~= nil and rawget(ES, "ww_prof") ~= true then
-        rawset(ES, "ww_prof", true)
-        local oldS = ES.StartUpdatingComponent
-        ES.StartUpdatingComponent = function(self, cmp, ...)
-            if type(cmp) == "table" then
-                local cls = getmetatable(cmp)
-                if type(cls) == "table" and rawget(cls, "OnUpdate") ~= nil and rawget(cls, "ww_prof") ~= true then
-                    cls._ww_kind = "update"
-                    wrap_onupdate(cmp)
-                end
-            end
-            return oldS(self, cmp, ...)
-        end
-    end
-    local fe = game("TheFrontEnd")
-    if fe ~= nil and rawget(fe, "ww_prof") ~= true then
-        rawset(fe, "ww_prof", true)
-        local oldW = fe.StartUpdatingWidget
-        fe.StartUpdatingWidget = function(self, w, ...)
-            if type(w) == "table" then
-                local cls = getmetatable(w)
-                if type(cls) == "table" and rawget(cls, "OnUpdate") ~= nil and rawget(cls, "ww_prof") ~= true then
-                    cls._ww_kind = "UI"
-                    wrap_onupdate(w)
-                end
-            end
-            return oldW(self, w, ...)
-        end
-    end
-    profiler_installed = true
-end
-
-------------------------------------------------------------------
--- amostragem da pilha Lua (medição profunda, opcional)
-------------------------------------------------------------------
-
-local deep = { on = false }
-
-local function deep_start()
-    if deep.on then
-        return
-    end
-    local dbg = G.debug
-    if dbg == nil or type(dbg.sethook) ~= "function" then
-        return
-    end
-    deep.on = true
-    deep.self, deep.any, deep.src = {}, {}, {}
-    deep.prev = (type(dbg.gethook) == "function") and dbg.gethook() or nil
-    dbg.sethook(function()
-        local info = dbg.getinfo(2, "S")
-        if info == nil then
-            return
-        end
-        local top = WG.mod_from_source(info.source)
-        deep.self[top] = (deep.self[top] or 0) + 1
-        local sc = deep.src[top]
-        if sc == nil then
-            sc = {}
-            deep.src[top] = sc
-        end
-        sc[info.source] = (sc[info.source] or 0) + 1
-        for lvl = 3, 4 do
-            local up = dbg.getinfo(lvl, "S")
-            if up ~= nil then
-                local m = WG.mod_from_source(up.source)
-                deep.any[m] = (deep.any[m] or 0) + 1
-            end
-        end
-    end, "", 250000)
-end
-
-local function deep_stop()
-    if not deep.on then
+function WG.server_state()
+    local net = game("TheNet")
+    if net == nil or type(net.GetClientTable) ~= "function" then
         return nil
     end
-    local dbg = G.debug
-    deep.on = false
-    if dbg ~= nil and type(dbg.sethook) == "function" then
-        pcall(dbg.sethook, type(deep.prev) == "function" and deep.prev or nil)
+    local out = { hosting = (G.call(net, "GetIsServer") or G.call(net, "GetIsServerOwner")) and true or false }
+    local ok, clients = pcall(net.GetClientTable, net)
+    for _, c in ipairs(ok and type(clients) == "table" and clients or {}) do
+        if type(c.performance) == "number" then
+            out.level = c.performance
+            out.label = WG.SERVER_LABEL[c.performance]
+        end
     end
-    local total = 0
-    for _, n in pairs(deep.self) do
-        total = total + n
+    local ping = G.call(net, "GetAveragePing")
+    if type(ping) == "number" and ping >= 0 then
+        out.ping = ping
     end
-    deep.self, deep.any, deep.src = {}, {}, {}
-    if total == 0 then
-        return nil
-    end
-    local rows = {}
-    for mod, n in pairs(deep.self) do
-        rows[#rows + 1] = {
-            mod = mod,
-            self_pct = n / total * 100,
-            incl_pct = (deep.any[mod] or 0) / total * 100,
-        }
-    end
-    table.sort(rows, function(a, b)
-        return a.self_pct > b.self_pct
-    end)
-    return rows
+    return out
 end
 
 ------------------------------------------------------------------
@@ -422,27 +261,26 @@ end
 
 local session = nil
 
+-- opts = { duration, deep, clock, driver }
 function WG.perf_begin(ctx, opts)
     opts = opts or {}
     if session ~= nil then
         WG.perf_end({ cancelled = true })
     end
-    install_profiler()
-    stats_snapshot = {}
-    for k, s in pairs(stats) do
-        stats_snapshot[k] = { t = s.t, n = s.n }
-    end
+    local clock = opts.clock or G.clock()
     session = {
-        perf = Perf.new({ clock = opts.clock or os.clock }),
+        perf = Perf.new({ clock = clock }),
         ctx = ctx or "client",
+        clock = clock,
+        t0 = clock(),
         started = os.time(),
         deep = opts.deep and true or false,
         duration = opts.duration or 30,
-        driver = opts.driver or "panel",
     }
     session.perf:begin({ duration = session.duration })
-    if session.deep then
-        pcall(deep_start)
+    local ok, err = Profiler.start({ clock = clock, deep = session.deep })
+    if not ok then
+        session.profiler_error = tostring(err)
     end
     return true
 end
@@ -452,9 +290,14 @@ function WG.perf_recording()
 end
 
 function WG.perf_info()
-    return session ~= nil and
-        { ctx = session.ctx, deep = session.deep, started = session.started,
-          duration = session.duration, driver = session.driver } or nil
+    if session == nil then
+        return nil
+    end
+    local elapsed = session.clock() - session.t0
+    return {
+        ctx = session.ctx, deep = session.deep, started = session.started, duration = session.duration,
+        elapsed = elapsed, left = math.max(0, session.duration - elapsed),
+    }
 end
 
 function WG.perf_frame(dt)
@@ -486,51 +329,36 @@ function WG.perf_live()
 end
 
 -- encerra a sessão e devolve o relatório (formato: BRIDGE-PROTOCOL §9).
--- extra = { mods, game_version } — o resto vem das leituras daqui.
+-- extra = { mods, titles, skip, game_version, cancelled }
 function WG.perf_end(extra)
     if session == nil then
-        return nil, "sem medição em andamento"
+        return nil, tr("não há medição em andamento")
     end
     extra = extra or {}
-    local period = os.time() - session.started
-    local rows = {}
-    for key, s in pairs(stats) do
-        local snap = stats_snapshot and stats_snapshot[key] or nil
-        local base_t = snap and snap.t or 0
-        local base_n = snap and snap.n or 0
-        local dt = s.t - base_t
-        local dn = s.n - base_n
-        -- inclui quem teve chamadas na janela mesmo com tempo ~0: some com
-        -- o custo, não com a atribuição.
-        if dt > 0 or dn > 0 then
-            rows[#rows + 1] = {
-                mod = s.mod,
-                ms_per_s = dt / math.max(period, 0.2) * 1000,
-                calls = dn,
-                max_ms = U.fmt_num(s.max * 1000, 1) + 0,
-                spikes = s.spikes,
-                worst = s.file,
-            }
+    local s = session
+    session = nil
+    local raw = Profiler.stop()
+    if extra.cancelled then
+        return nil, tr("medição cancelada")
+    end
+    local data = raw ~= nil and Profiler.report(raw, extra.skip) or {}
+    local titles = extra.titles or {}
+    for _, list in ipairs({ data.mods_cpu or {}, data.lua_profile or {} }) do
+        for _, row in ipairs(list) do
+            row.title = row.mod == "game" and tr("Jogo (sem mods)") or titles[row.mod] or row.mod
         end
     end
-    table.sort(rows, function(a, b)
-        return a.ms_per_s > b.ms_per_s
-    end)
-    local lua_profile
-    if session.deep then
-        lua_profile = deep_stop()
-    end
-    local rep, err = session.perf:finish({
-        ctx = session.ctx,
-        mods_cpu = U.mark_array(rows),
-        lua_profile = lua_profile and U.mark_array(lua_profile) or nil,
+    return s.perf:finish({
+        ctx = s.ctx,
+        mods_cpu = U.mark_array(data.mods_cpu or {}),
+        categories = data.categories and U.mark_array(data.categories) or nil,
+        budget = data.budget,
+        lua_profile = data.lua_profile and U.mark_array(data.lua_profile) or nil,
         world = WG.world_state(),
+        server = WG.server_state(),
         mods = extra.mods or U.mark_array({}),
         game_version = extra.game_version or "",
     })
-    stats_snapshot = nil
-    session = nil
-    return rep, err
 end
 
 return WG

@@ -1,0 +1,27 @@
+Workshop Weaver
+
+[b]Zarządzaj modami bez wychodzenia z gry i zmieniaj je w trakcie rozgrywki.[/b] Włączaj, wyłączaj, ustawiaj, porządkuj, aktualizuj i sprawdzaj, który mod spowalnia albo wywala grę.
+
+Tylko klient: działa na twoim komputerze i na każdym serwerze, który pozwala na mody klienta. Nikt inny go nie potrzebuje.
+
+[h1]Zmiana modów w trakcie gry[/h1]
+Grasz na czyimś serwerze i chcesz włączyć lub wyłączyć mod? Zrób to na miejscu i kliknij [b]Połącz i zastosuj[/b]. Wychodzisz i wracasz w to samo miejsce ze zmienionymi modami, w około 20 sekund i bez menu głównego. Działa też z jaskiń. Jeśli serwer ma hasło, gra zapyta o nie ponownie; Weaver nigdy go nie zapisuje.
+
+[h1]Co robi[/h1]
+[list]
+[*][b]Mody[/b]: włącza, wyłącza i ustawia, ostrzegając, gdy jeden mod potrzebuje innego. Ulubione, etykiety, notatki, grupy włączane razem i [b]profile[/b], które zmieniają cały zestaw naraz.
+[*][b]Workshop[/b]: pokazuje, które mody mają nową wersję, i aktualizuje jeden lub wszystkie.
+[*][b]Wydajność[/b]: mierzy, ile każdej klatki zabiera silnik, gra i każdy mod, i mówi, co odbiega od normy.
+[*][b]Diagnostyka[/b]: gdy mod wywali grę, pokazuje który. Ekran błędu gry dostaje przycisk, który wyłącza tylko jego.
+[*][b]Sesja Klei[/b]: odnawia się sama, gdy wygaśnie w trakcie gry. Bez tego zejście do jaskiń kończy się czarnym ekranem.
+[/list]
+
+[h1]Jak otworzyć[/h1]
+Przyciskiem w menu głównym, z menu pauzy albo klawiszem [b]\[/b], który można zmienić w Ustawieniach. We wszystkich 11 językach gry.
+
+[h1]Warto wiedzieć[/h1]
+[list]
+[*]Mody serwera włącza się osobno dla każdego świata, który hostujesz. Na cudzym serwerze zmieniają się tylko twoje mody klienta.
+[*]Twoje listy, profile i pomiary zostają na twoim komputerze.
+[*][url=https://github.com/C0ffiz/dst-workshop-weaver]Wersja z GitHuba[/url] dodaje wyszukiwanie Warsztatu w grze, własne wersje modów i asystentów AI, z małym programem działającym poza grą. Jej dokumentacja jest po portugalsku. Gdy masz obie, działa tylko ta z GitHuba.
+[/list]

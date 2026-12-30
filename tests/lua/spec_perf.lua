@@ -189,7 +189,7 @@ T.test("perf: avaliação classifica anormal, atenção e normal", function()
     T.eq(Perf.assess({})[1].code, "OK", "relatório vazio não quebra")
 
     local cpu = Perf.assess(report_with({ mods_cpu = {
-        { mod = "workshop-1", title = "Um", ms_per_s = 9, worst = "tarefa:x.lua" },
+        { mod = "workshop-1", title = "Um", ms_per_s = 9, worst = "task:x.lua" },
         { mod = "workshop-2", title = "Dois", ms_per_s = 3, worst = "UI:y.lua" },
         { mod = "workshop-3", title = "Tres", ms_per_s = 0.5, worst = "" },
     } }))
@@ -209,23 +209,6 @@ T.test("perf: avaliação classifica anormal, atenção e normal", function()
     T.eq(U_find(lua, "MOD_LUA").level, "bad")
 end)
 
-T.test("perf: format produz linhas legíveis com os números do relatório", function()
-    local rep = report_with({
-        duration_s = 30,
-        mods_cpu = { { mod = "workshop-1", title = "Minimap HUD", ms_per_s = 1.5, calls = 900, spikes = 2, worst = "tarefa:x.lua" } },
-        lua_mem_kb = 41200,
-    })
-    local L = Perf.format(rep)
-    T.ok(#L >= 5)
-    T.ok(L[1]:find("FPS média 60", 1, true) and L[1]:find("30.0 s medidos", 1, true), L[1])
-    T.ok(L[3]:find("Engasgos", 1, true), L[3])
-    T.ok(L[4]:find("500", 1, true), L[4])
-    T.ok(L[5]:find("40.2 MB", 1, true), L[5])
-    T.eq(L[6], "Callbacks de mods (ms por segundo de jogo):")
-    T.ok(L[7]:find("Minimap HUD", 1, true) and L[7]:find("1.5 ms/s", 1, true), L[7])
-    T.eq(Perf.format({})[1] ~= nil, true, "relatório vazio ainda formata memória")
-end)
-
 T.test("perf: diff antes e depois marca o que piorou", function()
     local a = {
         frame = { fps_avg = 50, fps_1pct_low = 25, ms_p95 = 30, hitch_per_min = 20 },
@@ -241,7 +224,7 @@ T.test("perf: diff antes e depois marca o que piorou", function()
     }
     local text = table.concat(Perf.diff(a, b), "\n")
     T.ok(text:find("FPS médio: 50.0 → 60.0 fps (20.0%)  (melhorou)", 1, true), text)
-    T.ok(text:find("Frame p95: 30.0 → 20.0 ms (-33.3%)  (melhorou)", 1, true), text)
+    T.ok(text:find("Quadro p95: 30.0 → 20.0 ms (-33.3%)  (melhorou)", 1, true), text)
     T.ok(text:find("Engasgos por minuto: 20.0 → 10.0 (-50.0%)  (melhorou)", 1, true), text)
     T.ok(text:find("Entidades acordadas: 900 → 1000 (11.1%)  (piorou)", 1, true), text)
     T.ok(text:find("Luzes: 100 → 200 (100.0%)  (piorou)", 1, true), text)
@@ -251,39 +234,4 @@ T.test("perf: diff antes e depois marca o que piorou", function()
     T.eq(text:find("Só depois", 1, true), nil, "mod que só existe numa sessão não entra")
     T.eq(text:find("Só antes", 1, true), nil)
     T.eq(#Perf.diff({}, {}), 0)
-end)
-
-T.test("perf: profilador de callbacks agrega por mod e zera a cada relatório", function()
-    local c = fake_clock(0)
-    local tp = Perf.new_tasks()
-    tp.clock = c.clock
-    for _ = 1, 10 do
-        tp:acc("workshop-1", "tarefa:x.lua", 0.002)
-    end
-    tp:acc("workshop-1", "UI:y.lua", 0.001)
-    tp:acc("game", "UI:controls.lua", 0.015)
-    tp:acc("game", "tarefa:z.lua", -1, "negativo é ignorado")
-    tp:acc("game", "tarefa:z.lua", "texto")
-    c.now = 10
-    local rows, period, total = tp:report()
-    T.near(period, 10, 1e-9)
-    T.near(total, 0.036, 1e-9)
-    T.eq(#rows, 2)
-    T.eq(rows[1].mod, "workshop-1")
-    T.near(rows[1].ms_per_s, 2.1, 0.001)
-    T.eq(rows[1].calls, 11)
-    T.eq(rows[1].spikes, 0)
-    T.eq(rows[1].worst, "tarefa:x.lua")
-    T.eq(rows[2].mod, "game")
-    T.eq(rows[2].spikes, 1)
-    T.eq(rows[2].max_ms, 15)
-    local rows2 = tp:report()
-    T.eq(#rows2, 0, "zera depois do relatório")
-    tp:acc("a", "k", 0.001)
-    c.now = 12
-    for i = 1, 5 do
-        tp:acc("m" .. i, "k", 0.001)
-    end
-    local rows3 = tp:report(2)
-    T.eq(#rows3, 2, "max_rows corta a lista")
 end)

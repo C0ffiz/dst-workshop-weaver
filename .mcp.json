@@ -2,7 +2,9 @@
   "mcpServers": {
     "dst_mod_bridge": {
       "command": "node",
-      "args": ["workspace/mcp-server.mjs"]
+      "args": [
+        "workspace/mcp-server.mjs"
+      ]
     }
   }
 }

@@ -1,32 +1,35 @@
-# AGENTS.md — Workshop Weaver
+# Workshop Weaver
 
-Projeto de mod para *Don't Starve Together* com três camadas: o **mod** (Lua,
-dentro do jogo), o **companheiro** (Node, fora do jogo) e as **IAs** (você).
-Você provavelmente está aqui para trabalhar em mods gerenciados por este
-sistema, ou no próprio Weaver.
+Mod de *Don't Starve Together* que gerencia outros mods, e a ponte entre o jogo e você. Aqui você cria, conserta e otimiza mods do jogador, ou trabalha no próprio Weaver. Fale com o jogador no idioma dele, sem jargão.
 
-## Leia primeiro
+## Comece
 
-**`ai/START-HERE.md`** — e depois **`ai/RULES.md`** (obrigatório). Tudo o que
-você precisa está na pasta `ai/` (fonte canônica) e em `docs/`. Não existe
-instrução útil que esteja só neste arquivo.
+1. `ww_status` (servidor MCP `dst_mod_bridge`): o que o jogador pediu, o que falhou e o que outras IAs já fizeram.
+   Sem MCP, o mesmo pelo terminal: `node workspace/ww.mjs call ww_status` e `node workspace/ww.mjs tools`.
+2. Antes de abrir o código de um mod: `ww_memory_list` e `ww_mod_structure`. Custam pouco e evitam refazer trabalho.
+3. Há um roteiro pronto para as tarefas comuns em `ai/prompts/`: consertar queda, unir atualização, melhorar desempenho, criar mod, conhecer mod.
 
-## O essencial (caso você não leia mais nada)
+## Regras que protegem o jogador
 
-1. **Identifique-se**: `agent: "<seu-id>"` em toda chamada de ferramenta MCP
-   (`ww_*` de `dst_mod_bridge`) e comando CLI (`node workspace/ww.mjs …`).
-2. **Memória é só-crescente**: não apague o registro de ninguém. Corrija o seu
-   com `supersedes`; comente o dos outros com `addendum_for` + `ww_addenda_send`.
-3. **Tarefas**: assuma com `status: in_progress` + `owner`; conclua com
-   `done` só depois de verificar (testes: `py tests/lua/run.py`,
-   `node tests/node/smoke.mjs`, `node tests/node/mcp-smoke.mjs`).
-4. **Desempenho**: só relate números de `state/perf/sessions/*.json`; playbook
-   em `ai/PERFORMANCE-PLAYBOOK.md`.
-5. **Código Lua de mod**: guia em `ai/MOD-DEVELOPMENT.md`. Comente tudo que
-   escrever; Lua 5.1; cuidado com classes de byte no Windows (corrompem UTF-8).
+- **Nunca edite um mod do Workshop** (`mods/workshop-*` ou a pasta do Steam): a próxima atualização apaga tudo. Crie uma versão com `ww_branch_create` e edite `mods/wwb-*`. Mod local, sem `workshop-` no nome, pode ser editado direto.
+- **Não abra os mods de `ai/excluded-mods.json`**: os autores proíbem que IAs leiam o código.
+- **Não edite `state/` à mão.** Várias IAs e o jogo gravam lá ao mesmo tempo; as ferramentas `ww_*` cuidam disso. A exceção é `state/repos/*/merge/`, onde você resolve disputas.
+- **Não ligue nem desligue mods, não inscreva no Workshop e não use console em servidor alheio** sem o jogador pedir.
+- **Rode `ww_mod_check` antes de dizer que terminou.** Ele acha os erros que mais derrubam o jogo.
 
-## Ferramentas MCP deste projeto
+## Trabalhar junto com outras IAs
 
-`.mcp.json` na raiz registra o servidor `dst_mod_bridge`
-(`node workspace/mcp-server.mjs`). Configuração por ferramenta:
-`docs/AI-SETUP.md`.
+- Use sempre o mesmo id em `agent` (`claude-code`, `codex`, `gemini-cli`…). Subagente: `claude-code/revisor`.
+- Assuma a tarefa (`ww_board_update`, `in_progress`) antes de começar; conclua (`done`) só depois de testar.
+- Guarde o que custou a descobrir (`ww_memory_append`) e o que o mod faz (`ww_features_append`). Corrija a sua entrada com `supersedes` e a de outra IA com `addendum_for`. Nada é apagado. Detalhes em `ai/RULES.md`.
+
+## Leia quando precisar
+
+| Vai… | Leia |
+| --- | --- |
+| escrever Lua para o jogo | `ai/MOD-DEVELOPMENT.md` |
+| criar um mod do jogador ou ligar um mod ao outro | `docs/ECOSYSTEM.md` |
+| investigar lentidão | `ai/PERFORMANCE-PLAYBOOK.md` |
+| mudar o próprio Weaver | `docs/ARCHITECTURE.md`, `docs/BRIDGE-PROTOCOL.md`, `docs/TESTING.md` |
+| ligar outra ferramenta de IA | `docs/AI-SETUP.md` |
+| saber o que falta no projeto | `docs/ROADMAP.md` |

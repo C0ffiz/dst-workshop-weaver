@@ -2,6 +2,7 @@
 -- Contrato: docs/BRIDGE-PROTOCOL.md. Não depende do motor do jogo.
 
 local U = require("ww_util")
+local tr = require("ww_lang").tr
 local Store = require("ww_store")
 
 local Bridge = {}
@@ -11,6 +12,7 @@ Bridge.OUTBOX = "game/outbox.jsonl"
 Bridge.INBOX = "game/inbox.json"
 Bridge.SEEN = "game/seen.json"
 Bridge.ERRORS = "log/game-errors.log"
+Bridge.MAX_WAITING = 200
 Bridge.HB_MAX_AGE = 90 -- segundos até o heartbeat do companion ser considerado velho
 
 function Bridge.new(fs, ctx)
@@ -18,11 +20,11 @@ function Bridge.new(fs, ctx)
     b.fs = fs
     b.store = Store.new(fs)
     b.ctx = ctx or "client"
-    b.seq = 0
     b.seen = { inbox = 0 }
     b.hello_sent = false
     b.failed = 0
     b:load_seen()
+    b:load_outbox()
     return b
 end
 
@@ -30,17 +32,70 @@ end
 -- saída (jogo → fora)
 ------------------------------------------------------------------
 
+-- A caixa de saída é regravada inteira a cada pedido (o motor não acrescenta). A
+-- 1ª linha dá o nome da caixa; o companheiro responde em inbox.json, em `ack`, até
+-- que seq já leu, e o que ele leu sai daqui.
+function Bridge:load_outbox()
+    self.box, self.seq, self.waiting = nil, 0, {}
+    for _, m in ipairs(U.jsonl(self.fs:read(Bridge.OUTBOX) or "")) do
+        if m.box ~= nil then
+            self.box = tostring(m.box)
+        elseif type(m.seq) == "number" and type(m.kind) == "string" then
+            self.waiting[#self.waiting + 1] = { seq = m.seq, kind = m.kind, line = U.json_encode(m) }
+            self.seq = math.max(self.seq, m.seq)
+        end
+    end
+    if self.box == nil then
+        self.box = ("%x-%x"):format(os.time(), math.random(0, 0xffffff))
+        self.waiting = {}
+    end
+    self:drop_read(self:read_inbox())
+end
+
+function Bridge:drop_read(inbox)
+    local ack = inbox ~= nil and inbox.ack or nil
+    if type(ack) ~= "table" or ack.box ~= self.box or type(ack.seq) ~= "number" then
+        return
+    end
+    self.seq = math.max(self.seq, ack.seq)
+    local left = {}
+    for _, m in ipairs(self.waiting) do
+        if m.seq > ack.seq then
+            left[#left + 1] = m
+        end
+    end
+    self.waiting = left
+end
+
+-- destes só o último interessa: a lista de mods é grande, e a busca anterior já não vale
+local ONLY_LAST = { ["mods.snapshot"] = true, ["workshop.search"] = true }
+
 function Bridge:emit(kind, data, ctx)
     self.seq = self.seq + 1
-    local msg = {
+    if ONLY_LAST[kind] then
+        for i = #self.waiting, 1, -1 do
+            if self.waiting[i].kind == kind then
+                table.remove(self.waiting, i)
+            end
+        end
+    end
+    self.waiting[#self.waiting + 1] = { seq = self.seq, kind = kind, line = U.json_encode({
         seq = self.seq,
         ts = os.time(),
         ww = U.VERSION,
         ctx = ctx or self.ctx,
         kind = kind,
         data = data or {},
-    }
-    local ok = self.fs:append(Bridge.OUTBOX, U.json_encode(msg))
+    }) }
+    -- sem companheiro ninguém lê: não deixa crescer para sempre
+    while #self.waiting > Bridge.MAX_WAITING do
+        table.remove(self.waiting, 1)
+    end
+    local lines = { U.json_encode({ box = self.box }) }
+    for i, m in ipairs(self.waiting) do
+        lines[i + 1] = m.line
+    end
+    local ok = self.fs:write(Bridge.OUTBOX, table.concat(lines, "\n") .. "\n")
     if not ok then
         self.failed = self.failed + 1
     end
@@ -65,7 +120,7 @@ end
 function Bridge:task(title, body, kind, mod)
     title = U.one_line(title, 120)
     if title == "" then
-        return false, "título vazio"
+        return false, tr("escreva um nome")
     end
     return self:emit("task.create", {
         title = title,
@@ -92,24 +147,15 @@ function Bridge:save_perf(report, id)
     local f = report.frame or {}
     self:emit("perf.session", {
         id = id,
-        file = "state/" .. rel,
+        file = rel,
         summary = { fps_avg = U.fmt_num(f.fps_avg, 1), findings = #report.findings },
     })
     return rel
 end
 
-function Bridge:save_report(kind, id, report)
-    local rel = "reports/" .. U.safe_key(kind .. "-" .. id) .. ".json"
-    local ok, err = self.fs:write(rel, U.json_encode(report))
-    if ok then
-        return "state/" .. rel
-    end
-    return nil, err
-end
-
 -- erros capturados dentro do jogo ficam em arquivo para a IA poder ler
 function Bridge:log_error(msg)
-    return self.fs:append(Bridge.ERRORS, U.json_encode({ ts = os.time(), msg = tostring(msg) }))
+    return self.fs:append(Bridge.ERRORS, U.json_encode({ ts = os.time(), msg = tostring(msg) }), 200)
 end
 
 ------------------------------------------------------------------
@@ -174,7 +220,7 @@ function Bridge:companion_alive(inbox, now)
 end
 
 function Bridge:io_ok()
-    return self.fs.io_ok and self.failed == 0
+    return self.failed == 0
 end
 
 return Bridge

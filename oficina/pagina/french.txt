@@ -1,0 +1,27 @@
+Workshop Weaver
+
+[b]Gérez vos mods sans quitter le jeu, et changez-en en pleine partie.[/b] Activez, désactivez, configurez, organisez, mettez à jour, et trouvez quel mod ralentit ou fait planter votre jeu.
+
+Côté client seulement : il tourne sur votre ordinateur et fonctionne sur tout serveur qui accepte les mods client. Personne d'autre n'en a besoin.
+
+[h1]Changer de mods en pleine partie[/h1]
+Vous jouez sur le serveur de quelqu'un et voulez activer ou désactiver un mod ? Faites-le sur place et cliquez sur [b]Reconnecter et appliquer[/b]. Vous sortez et revenez au même endroit, mods déjà changés, en 20 secondes environ et sans passer par le menu. Cela marche aussi depuis les cavernes. Si le serveur a un mot de passe, le jeu le redemande ; le Weaver ne l'enregistre jamais.
+
+[h1]Ce qu'il fait[/h1]
+[list]
+[*][b]Mods[/b]: active, désactive et configure, en prévenant quand un mod en demande un autre. Favoris, étiquettes, notes, groupes qui s'activent ensemble et [b]profils[/b] qui changent tout l'ensemble d'un coup.
+[*][b]Workshop[/b]: montre quels mods ont une nouvelle version et en met à jour un ou tous.
+[*][b]Performances[/b]: mesure quelle part de chaque image va au moteur, au jeu et à chaque mod, et dit ce qui sort de l'ordinaire.
+[*][b]Diagnostic[/b]: quand un mod fait planter le jeu, montre lequel. L'écran d'erreur du jeu reçoit un bouton qui désactive seulement celui-là.
+[*][b]Session Klei[/b]: se renouvelle seule si elle expire pendant la partie. Sans cela, aller dans les cavernes finit sur un écran noir.
+[/list]
+
+[h1]Comment l'ouvrir[/h1]
+Par le bouton du menu principal, par le menu pause ou avec la touche [b]\[/b], à changer dans les Réglages. Dans les 11 langues du jeu.
+
+[h1]Bon à savoir[/h1]
+[list]
+[*]Les mods serveur s'activent par monde, dans les mondes que vous hébergez. Sur le serveur des autres, seuls vos mods client changent.
+[*]Vos listes, profils et mesures restent sur votre ordinateur.
+[*]La [url=https://github.com/C0ffiz/dst-workshop-weaver]version GitHub[/url] ajoute la recherche du Workshop dans le jeu, vos propres versions d'un mod et des assistants IA, avec un petit programme qui tourne hors du jeu. Sa documentation est en portugais. Si les deux sont installées, seule celle de GitHub fonctionne.
+[/list]

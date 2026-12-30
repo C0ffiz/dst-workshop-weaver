@@ -1,122 +1,75 @@
-# Arquitetura do Workshop Weaver
+# Como o Weaver funciona
 
-O Weaver tem três camadas que se comunicam por **arquivos dentro da própria pasta do mod**.
-Nenhuma delas é obrigatória para as outras funcionarem: sem o companion e sem IA, o mod
-continua sendo um gerenciador de mods dentro do jogo.
+Três partes que conversam por arquivos. Cada uma funciona sem as outras: sem o companheiro e sem IA, o mod continua gerenciando mods dentro do jogo (só a busca no Workshop vai para o navegador).
 
 ```
-┌──────────────────────────────┐        ┌───────────────────────────────┐        ┌─────────────────────┐
-│  DENTRO DO JOGO (Lua)        │        │  COMPANION (Node, fora do jogo)│        │  IAs / ferramentas  │
-│  modinfo.lua + modmain.lua   │ arquivos│  workspace/ww.mjs   (CLI)     │  MCP   │  Claude Code, Codex,│
-│  scripts/ww_*.lua            │◄──────►│  daemon local (HTTP)          │◄──────►│  Cursor, Gemini...  │
-│  só-cliente: menu + em mundo │ state/ │  mcp-server.mjs (dst_mod_bridge)│ stdio │  qualquer editor    │
-└──────────────────────────────┘        └───────────────────────────────┘        └─────────────────────┘
-              │                                        │                                      │
-              └──────────── mods/<pasta de cada mod>, branches em git ───────────────────────────────┘
+ JOGO (Lua)                      COMPANHEIRO (Node)                IAs
+ modmain.lua + scripts/ww_*      workspace/ww.mjs serve            Claude Code, Codex,
+ telas, ligar/desligar,    ◄──►  versões em git, análise de  ◄──►  Cursor, Gemini…
+ Workshop, medição         state/ mods, log, importação       MCP
 ```
 
-## 1. O que cada camada faz
+O companheiro é o mesmo código em dois processos possíveis: a janela `ww.mjs serve` ou o servidor MCP que uma IA abre. Só um por vez cuida dos pedidos do jogo (`state/game/daemon.json`); se ele fechar, outro assume.
 
-**Dentro do jogo** — interface no estilo do DST (menu principal e painel em mundo),
-lista e classifica os mods, liga e desliga (mods de cliente no geral, mods de servidor
-por mundo), pede atualizações ao Steam, mede desempenho e mostra mensagens e tarefas das
-IA. Tudo o que é pesado fica fora.
+## Dentro do jogo
 
-**Companion** — sem dependências externas (só Node). Varre e analisa mods, busca no
-workshop, mantém branches em git, lê logs de crash, gera relatórios de desempenho,
-processa pedidos do jogo e serve as ferramentas MCP para as IAs.
-
-**IA** — lê uma fonte canônica curta (`ai/`), grava memória e tarefas pelos caminhos
-definidos em `docs/BRIDGE-PROTOCOL.md`, e usa as ferramentas MCP quando a ferramenta
-delas suporta.
-
-## 2. Por que essas decisões
-
-| Decisão | Motivo |
+| Arquivo | Papel |
 | --- | --- |
-| Mod **só-cliente** (`client_only_mod = true`) | Funciona em qualquer servidor sem obrigar outras pessoas a instalar. O `modmain.lua` roda no menu e em mundo; não depende de arquivos carregados pelo motor. |
-| **Arquivos** como transporte principal | `io` funciona no jogo (os scripts do próprio jogo usam) e não exige nenhum runtime. HTTP local (`TheSim:QueryServer`) é um acelerador opcional. |
-| **Índices em JSON** em vez de listar pastas no jogo | Não há listagem de diretório confiável dentro do jogo. Tudo que o jogo precisa listar está em `state/shared/index.json` e `state/game/inbox.json`. |
-| Codificador JSON próprio no lado Lua | O `json.encode` do jogo transforma tabela vazia em `[]`. O Weaver precisa distinguir `{}` de `[]` e quer ordem de chaves estável. |
-| **Git real** para branches | Merge de três vias, histórico e conflitos já resolvidos por uma ferramenta madura. Sem git instalado, o recurso é desligado com aviso claro. |
-| Branch = **pasta separada** `mods/wwb-…` | O jogo identifica um mod pelo nome da pasta. Uma branch é outro mod para o jogo; o original do workshop fica intacto e desligado quando a branch está ativa. |
-| Núcleo Lua **sem motor** | `ww_util`, `ww_store`, `ww_bridge`, `ww_mods`, `ww_perf` não tocam em `TheSim`/widgets e rodam em Lua 5.1 comum, com testes fora do jogo. |
-| Toda callback protegida | Erro dentro do Weaver nunca derruba o carregamento do mundo: é capturado, registrado em `state/log/game-errors.log` e mostrado na aba Registros. |
+| `modmain.lua` | Só entrega a pasta e as funções do ambiente de mods a `ww_main`, dentro de um `pcall`. Se o Weaver falhar, o jogo abre sem ele. |
+| `ww_main` | Liga tudo ao jogo: menu, HUD, tecla, relógio, atualizações. |
+| `ww_g` | Único lugar que lê globais do jogo, com `rawget`. Ler uma global não declarada derruba o jogo. |
+| `ww_env`, `ww_game` | Conversam com `KnownModIndex`, `ShardSaveGameIndex` e `TheSim`. |
+| `ww_actions` | Regras de ligar, desligar, configurar, instalar e atualizar, com as dependências. |
+| `ww_workshop` | Pede a busca do Workshop ao companheiro e lê a resposta. |
+| `ww_profiler`, `ww_perf`, `ww_drawtest` | Medição por fase, por mod, por tipo de objeto e por desenho. |
+| `ww_session` | Renova a sessão da conta Klei quando ela cai e dá saída quando a troca de mundo trava em tela preta. |
+| `ww_crash` | Guarda a queda, aponta o mod e oferece desligar só ele. |
+| `ww_dev` | Canal para uma IA rodar Lua no jogo. Desligado; só o jogador liga. |
+| `ww_bridge`, `ww_store`, `ww_settings`, `ww_mods`, `ww_util` | Arquivos, organização, ajustes e regras sem depender do motor. |
+| `ww_ui`, `ww_screen`, `ww_hud`, `ww_icons`, `ww_pages/*` | Telas, com as peças do próprio jogo. |
 
-## 3. Contextos de execução do `modmain.lua`
+Decisões que não são óbvias:
 
-| Contexto | Como detecta | O que faz |
-| --- | --- | --- |
-| Menu | `IsInFrontEnd()` | Adiciona o botão no menu principal e dentro da tela de mods; abre o Weaver. |
-| Cliente em mundo | `TheWorld ~= nil` e não é servidor | Tecla/painel, medição de frames e entidades, retrato do mundo, ponte com as IA. |
-| Servidor | `TheNet:IsDedicated()` | Não é um mod de servidor; só faz o teste de carga (carga mínima + autoteste). |
+- **Só cliente** (`client_only_mod`): entra em qualquer servidor sem pedir nada a ninguém.
+- **`priority = -2000`**: carrega por último, para a medição envolver o que os outros mods instalaram.
+- **Medição só liga quando o jogador pede.** Os ganchos entram no começo e saem no fim; fora disso, o custo é o de um widget no HUD.
+- **Nada trava o quadro**: a busca no Workshop é assíncrona, listas longas usam rolagem com poucas linhas de verdade.
+- **O motor só deixa um mod gravar em `client_save/unsafedata`.** O que o jogo escreve mora lá e o que vem de fora mora em `state/`; `docs/BRIDGE-PROTOCOL.md` explica. A versão 0.1 gravava em `state/` e nada era salvo, sem erro nenhum.
+- **Idiomas:** todo texto de tela passa por `tr("texto em português")` (`ww_lang.lua` no jogo, `lib/lang.mjs` no companheiro). As traduções ficam em `scripts/ww_lang/<código>.lua`; sem tradução vale o inglês. Texto novo? `node workspace/ww.mjs lang` diz o que falta, e `lang <código>` cria ou arruma um idioma. `python tests/game/run.py idioma --lang de` confere se tudo cabe.
+- **Navegação sem mouse** sai da posição na tela (`ww_nav.lua`): página nova já nasce navegável.
 
-## 4. Estrutura de pastas
+## Companheiro
 
-```
-dst-workshop-weaver/            ← a pasta é o mod; é também a raiz do repositório
-├─ modinfo.lua  modmain.lua     entrada do mod
-├─ scripts/                     Lua: ww_util, ww_store, ww_bridge, ww_mods, ww_perf (puros)
-│                               ww_env, ww_game, ww_ui, ww_screen (motor)
-├─ workspace/                   companion: ww.mjs, mcp-server.mjs, lib/*.mjs
-├─ ai/                          fonte canônica das instruções para IA + skills
-├─ state/                       dados de runtime (não versionados, exceto sementes)
-├─ docs/                        arquitetura, protocolo, testes, pesquisa
-├─ tests/                       testes Lua e Node
-├─ install-uninstall.bat        setup e limpeza do que fica fora do jogo
-└─ AGENTS.md CLAUDE.md …        ponteiros curtos gerados para cada ferramenta de IA
-```
+| Arquivo em `workspace/lib/` | Papel |
+| --- | --- |
+| `store.mjs` | Tudo que lê e grava `state/`, com trava entre processos e gravação por troca de arquivo. |
+| `bridge.mjs` | Lê os pedidos do jogo, responde, vigia atualizações. |
+| `branches.mjs` | Versões editadas de mods. |
+| `scan.mjs` | O que cada mod altera, conflitos e repetidos. |
+| `scaffold.mjs`, `zip.mjs` | Criar, importar e conferir mods. |
+| `workshop.mjs`, `gamelog.mjs`, `ktex.mjs` | Busca no Workshop, erros do log, imagens do jogo. |
+| `tools.mjs` | As ferramentas das IAs, usadas pelo MCP e pela CLI. |
+| `adapters.mjs` | Onde cada ferramenta de IA procura seus arquivos. |
 
-## 5. Fluxos principais
+### Versões de um mod
 
-**Ligar/desligar** — Mod de cliente: `KnownModIndex:Enable/Disable` + `Save` (vale ao
-entrar no próximo mundo; no menu, "Aplicar" reinicia o menu como a tela original faz).
-Mod de servidor: altera a tabela do mundo escolhido (`ShardSaveGameIndex`) e grava; vale
-na próxima vez que o mundo iniciar.
+Editar a pasta de um mod do Workshop não serve: o Steam sobrescreve. Uma versão é uma cópia em `mods/wwb-<origem>-<nome>`, que para o jogo é outro mod. O histórico fica em `state/repos/`, em git, com duas linhas: `upstream` (o original) e `ww` (a do jogador). Não há `.git` dentro da pasta do mod.
 
-**Atualizar do workshop** — `TheSim:StartWorkshopQuery()` consulta o Steam; compara
-`TheSim:GetWorkshopVersion(mod)` com a versão instalada; `TheSim:UpdateWorkshopMod(mod)`
-pede a atualização. O Steam faz o download.
+1. O companheiro percebe que o original mudou e espera o Steam terminar de gravar.
+2. O jogador vê "atualização para unir" na página Versões. Nada muda sem ele pedir.
+3. A união é feita arquivo por arquivo, a partir do ancestral comum.
+4. Sem disputa, a pasta recebe o resultado. Com disputa, **a pasta não muda** e o mod continua jogável; os arquivos a decidir vão para `state/repos/<versão>/merge/` e vira uma tarefa para a IA.
+5. Cada passo é um ponto de retorno.
 
-**Pedido à IA dentro do jogo** — o jogador escreve o pedido → o Weaver grava
-`task.create` em `state/game/outbox.jsonl` → o companion (ou uma IA com acesso à pasta)
-transforma em tarefa no quadro → a IA trabalha na pasta do mod → deixa mensagem em
-`state/game/inbox.json` → o painel mostra "pronto, saia e entre no mundo para aplicar".
+## Limites
 
-**Desempenho** — amostra de frames (via `OnUpdate(dt)` de um widget), censo de entidades
-(`Ents`), tempo por callback de tarefa (embrulho do escalonador, atribuído pelo arquivo de
-origem) e, quando pedido, amostragem da pilha Lua por `debug.sethook`. O relatório é um
-JSON de sessão; heurísticas classificam cada número como normal, atenção ou anormal.
-Comparações A/B entre sessões mostram o custo de cada conjunto de mods.
+- Ligar ou desligar mods só vale ao recarregar: o jogo não descarrega um mod com o mundo aberto. O Weaver aplica e oferece reiniciar o menu, reconectar ao servidor ou sair do mundo.
+- Reconectar (`ww_reconnect`): sair, esperar 1,5 s e entrar de novo com `StartNextInstance`. Sem sair antes, o servidor recusa. Entra-se sempre pela superfície, que encaminha o jogador: as cavernas têm uma senha interna e recusam quem chama direto nelas, mesmo num servidor sem senha. O endereço da superfície só se vê de lá e some depois de reconectar, então fica em `reconnect_address`, pela sessão da superfície (`shardstate:GetMasterSessionId`), que o jogo informa também nas cavernas. A senha nunca é guardada. O Otimizador do Servidor usa o mesmo arquivo e a mesma marca, `DST_RECONNECT_HOOKED`.
+- O motor não informa o custo de texturas. O teste de desenho estima, escondendo cada tipo de objeto por um instante.
+- O motor só deixa um mod acessar endereços da Klei e deste computador, e não abre programas nem pastas. Por isso a busca no Workshop e o botão "Abrir a pasta" dependem do companheiro; sem ele, a página oferece o navegador e mostra onde a pasta está.
+- A busca lê a página pública do Workshop. Se a Valve mudar o formato, a página avisa e oferece o navegador.
+- Mods de servidor só podem ser ligados nos mundos que você hospeda.
 
-**Crash** — em jogo, falhas de carga ficam em `ModManager.failedmods` e viram tarefa.
-Fora do jogo, `ww logs analyze` lê `client_log.txt` e `server_log.txt`, atribui erros a
-mods pelo caminho no traceback e gera relatório em `state/reports/`.
+## A cópia da Oficina
 
-**Branch e merge** — `ww branch create` tira uma foto do mod em um repositório git
-interno e cria `mods/wwb-…`. O companion detecta mudança no original e informa "atualização
-disponível". `ww branch merge` faz o merge de três vias; se houver conflito, o Weaver não
-decide sozinho: cria uma tarefa com os arquivos conflitantes para uma IA resolver.
-
-## 6. Limitações conhecidas
-
-- A interface não foi exercitada numa sessão real de cliente durante o desenvolvimento
-  (ver `docs/TESTING.md` para o que foi e o que não foi testado).
-- A lista de mods usa paginação, não rolagem.
-- Medição do servidor por console remoto é experimental e só tem efeito quando o servidor
-  roda na mesma máquina.
-- Busca de texto no workshop dentro do jogo depende de HTTP local (companion ativo).
-
-## 7. Ideias de integração para as próximas versões
-
-- **Ganchos de eventos**: o jogo já grava eventos em `state/game/outbox.jsonl`
-  (`world.enter`, `loadfail`, `perf.session`). Um arquivo de regras pode transformar
-  eventos em tarefas automáticas ("toda vez que um mod falhar ao carregar, abra uma tarefa
-  de correção").
-- **Canal de execução para desenvolvimento** (`state/dev/`): com o canal ligado
-  explicitamente, uma IA pode executar Lua no cliente em execução e ler o resultado.
-  Desligado por padrão.
-- **Retrato do mundo** para a IA: estado do mundo, mods ativos e medições em um JSON
-  por sessão, para a IA propor melhorias com dados reais.
-- **Receitas de melhoria**: a aba Desempenho entrega o relatório à IA junto do
-  `ai/PERFORMANCE-PLAYBOOK.md`, que lista os padrões conhecidos de otimização de mods.
+`oficina/publicar.py` envia só `modinfo.lua`, `modmain.lua`, o ícone, `images` e `scripts`. O companheiro fica de fora porque não funcionaria: o jogo lista os arquivos de um mod da Steam quando o recebe e não enxerga os que surgem depois em `state/`. `app.steam` (pasta `workshop-…`) esconde as páginas e os botões que dependem dele. Se a cópia da pasta `mods` também estiver ligada, a da Steam não faz nada (`Main.other_copy`). `spec_oficina.lua` monta e testa exatamente o que seria enviado; `oficina/fontes/imagens.py` refaz a capa e as telas da página.

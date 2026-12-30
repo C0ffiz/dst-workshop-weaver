@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "dst_mod_bridge": {
+      "type": "local",
+      "command": [
+        "node",
+        "workspace/mcp-server.mjs"
+      ],
+      "enabled": true
+    }
+  }
+}

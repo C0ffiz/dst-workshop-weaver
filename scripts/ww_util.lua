@@ -2,7 +2,8 @@
 -- Lua 5.1. Carregado por require("ww_util") dentro do mod e pelos testes fora do jogo.
 
 local M = {}
-M.VERSION = "0.1.0"
+M.VERSION = "0.3.0"
+M.GITHUB = "github.com/C0ffiz/dst-workshop-weaver"
 
 M.last_error = nil      -- { label, err, ts } do último erro capturado por safe()
 M.on_error = nil        -- function(msg) opcional, chamada a cada erro capturado
@@ -43,6 +44,12 @@ function M.truncate(s, n)
         out[#out + 1] = ch
     end
     return table.concat(out)
+end
+
+-- minúsculas só no ASCII. string.lower depende do idioma do Windows e estraga
+-- letras acentuadas em UTF-8 ("atenção" vira lixo)
+function M.lower(s)
+    return (tostring(s or ""):gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end))
 end
 
 -- deixa o texto em uma linha só, para listas e títulos
@@ -105,21 +112,23 @@ function M.strftime(ts)
         return "--"
     end
     local t = os.date("*t", ts)
-    return string.format("%02d/%02d %02d:%02d", t.day, t.month, t.hour, t.min)
+    -- {1} dia, {2} mês: a ordem muda com o idioma
+    return require("ww_lang").tr("{1}/{2} {3}", two(t.day), two(t.month), two(t.hour) .. ":" .. two(t.min))
 end
 
 -- "agora", "há 5 min", "há 2 h" ou a data
 function M.ago(ts, now)
+    local tr = require("ww_lang").tr
     if not ts or ts <= 0 then
-        return "nunca"
+        return tr("nunca")
     end
     local d = (now or os.time()) - ts
     if d < 45 then
-        return "agora"
+        return tr("agora")
     elseif d < 3600 then
-        return string.format("há %d min", math.floor(d / 60 + 0.5))
+        return tr("há {1} min", math.floor(d / 60 + 0.5))
     elseif d < 86400 then
-        return string.format("há %d h", math.floor(d / 3600 + 0.5))
+        return tr("há {1} h", math.floor(d / 3600 + 0.5))
     end
     return M.strftime(ts)
 end
@@ -135,6 +144,13 @@ function M.fmt_num(v, dec)
         s = s:gsub("%.0$", "")
     end
     return s
+end
+
+-- 1234567 -> "1 234 567": o espaço se lê igual em qualquer idioma
+function M.fmt_big(n)
+    local s = string.format("%.0f", tonumber(n) or 0)
+    local lead = (#s - 1) % 3 + 1
+    return s:sub(1, lead) .. (s:sub(lead + 1):gsub("(...)", " %1"))
 end
 
 ------------------------------------------------------------------
@@ -274,20 +290,49 @@ end
 -- arquivos
 ------------------------------------------------------------------
 
--- Facade de sistema de arquivos enraizada na pasta do mod.
--- Tudo em modo binário: o Weaver escreve LF e não quer tradução do Windows.
-function M.fs(root)
-    local fs = { root = root or "", last_error = nil }
-    fs.io_ok = io ~= nil and type(io.open) == "function"
+-- O que o motor deixa um mod fazer (medido no jogo, versão 768999):
+--   ler       qualquer arquivo
+--   gravar    só "unsafedata/nome", modo "w" exato, sem subpasta e terminando em
+--             .json, .txt ou .xml; o motor guarda em
+--             Documentos/Klei/DoNotStarveTogether/<id>/client_save/unsafedata
+--   o resto   acrescentar, renomear e apagar não existem, e seek DERRUBA o jogo
+-- Uma gravação recusada volta como "arquivo não existe", sem aviso no log.
+--
+-- Por isso cada arquivo tem um dono: o que o jogo grava mora em unsafedata; o que
+-- vem de fora mora em state/, na pasta do mod. O caminho (rel) é o mesmo nos dois
+-- lados; workspace/lib/store.mjs tem a mesma tabela.
+local OWNED = { "catalog.json", "catalog.bak.json", "settings.json", "game/outbox.jsonl", "game/seen.json", "perf/", "log/crashes.jsonl", "log/game-errors.log", "dev/response.json" }
+
+function M.game_file(rel)
+    for _, o in ipairs(OWNED) do
+        if rel == o or (o:sub(-1) == "/" and rel:sub(1, #o) == o) then
+            return "weaver." .. rel:gsub("/", ".") .. (rel:sub(-5) == ".json" and "" or ".txt")
+        end
+    end
+end
+
+-- root: pasta state/. own: onde o jogo grava ("unsafedata/")
+function M.fs(root, own)
+    local fs = { root = root, own = own or root, last_error = nil }
 
     function fs:path(rel)
-        return self.root .. rel
+        local mine = M.game_file(rel)
+        return mine ~= nil and self.own .. mine or self.root .. rel
+    end
+
+    -- nome recusado pelo motor vem como erro de Lua, não como nil
+    local function open(path, mode)
+        local ok, f, e = pcall(io.open, path, mode)
+        if ok and f then
+            return f
+        end
+        fs.last_error = tostring(ok and e or f)
+        return nil, fs.last_error
     end
 
     function fs:read(rel)
-        local f, e = io.open(self:path(rel), "rb")
+        local f, e = open(self:path(rel), "rb")
         if not f then
-            self.last_error = e
             return nil, e
         end
         local data = f:read("*a")
@@ -295,107 +340,37 @@ function M.fs(root)
         return data
     end
 
-    function fs:exists(rel)
-        local f = io.open(self:path(rel), "rb")
-        if f then
-            f:close()
-            return true
-        end
-        return false
-    end
-
-    -- lê só o fim do arquivo (as últimas linhas de um .jsonl)
-    function fs:read_tail(rel, max_bytes)
-        local f = io.open(self:path(rel), "rb")
-        if not f then
-            return ""
-        end
-        local size = f:seek("end")
-        local start = math.max(0, size - (max_bytes or 65536))
-        f:seek("set", start)
-        local data = f:read("*a") or ""
-        f:close()
-        if start > 0 then
-            -- descarta o pedaço de linha cortado
-            data = data:match("\n(.*)$") or ""
-        end
-        return data
-    end
-
-    -- Cria as pastas que faltam no caminho (só quando a gravação falha por isso).
-    local function mkdir_p(path)
-        if not os.execute then
-            return
-        end
-        local dir = path:match("^(.*)[/\\][^/\\]*$")
-        if not dir or dir == "" then
-            return
-        end
-        if package.config:sub(1, 1) == "\\" then
-            os.execute('mkdir "' .. dir .. '" > NUL 2>&1')
-        else
-            os.execute('mkdir -p "' .. dir .. '" 2> /dev/null')
-        end
-    end
-
-    -- gravação "quase atômica": escreve em .tmp e renomeia por cima.
-    -- No Windows o rename falha se o alvo existe, por isso remove antes.
+    -- não é atômico: quem lê do outro lado tenta de novo se vier pela metade
     function fs:write(rel, data)
-        local path = self:path(rel)
-        local tmp = path .. ".tmp"
-        local f, e = io.open(tmp, "wb")
+        local f, e = open(self:path(rel), "w")
         if not f then
-            mkdir_p(path)
-            f, e = io.open(tmp, "wb")
-        end
-        if not f then
-            self.last_error = e
             return false, e
         end
         local ok, e2 = f:write(data)
         f:close()
         if not ok then
-            self.last_error = e2
-            os.remove(tmp)
-            return false, e2
-        end
-        local renamed = os.rename(tmp, path)
-        if not renamed then
-            os.remove(path)
-            renamed = os.rename(tmp, path)
-        end
-        if renamed then
-            return true
-        end
-        -- último recurso: grava direto
-        os.remove(tmp)
-        local f2, e3 = io.open(path, "wb")
-        if f2 then
-            f2:write(data)
-            f2:close()
-            return true
-        end
-        self.last_error = e3
-        return false, e3
-    end
-
-    function fs:append(rel, line)
-        local f, e = io.open(self:path(rel), "ab")
-        if not f then
-            self.last_error = e
-            return false, e
-        end
-        local ok, e2 = f:write(line, "\n")
-        f:close()
-        if not ok then
-            self.last_error = e2
-            return false, e2
+            self.last_error = tostring(e2)
+            return false, self.last_error
         end
         return true
     end
 
-    function fs:remove(rel)
-        return os.remove(self:path(rel))
+    -- acrescenta uma linha, guardando só as últimas max
+    function fs:append(rel, line, max)
+        local lines = {}
+        for l in (self:read(rel) or ""):gmatch("[^\n]+") do
+            lines[#lines + 1] = l
+        end
+        lines[#lines + 1] = line
+        while #lines > max do
+            table.remove(lines, 1)
+        end
+        return self:write(rel, table.concat(lines, "\n") .. "\n")
+    end
+
+    -- o companheiro apaga os vazios
+    function fs:clear(rel)
+        return self:write(rel, "")
     end
 
     return fs

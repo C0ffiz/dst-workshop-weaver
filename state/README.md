@@ -1,22 +1,7 @@
-# state/ — dados locais
+# Seus dados
 
-Tudo aqui é gerado no uso e fica **na máquina do jogador** (não é versionado, exceto
-estes arquivos de semente). Apagar o conteúdo desta pasta reseta a organização, a memória
-das IA e os relatórios; o mod continua funcionando.
+Aqui ficam as tarefas, a memória das IAs, o histórico das versões editadas e o que foi descoberto sobre cada mod. É tudo criado pelo uso, fica só neste computador e não vai para o GitHub.
 
-| Pasta | O que guarda | Quem grava |
-| --- | --- | --- |
-| `catalog.json` | etiquetas, grupos, ordem, favoritos e notas dos mods | jogo e companion |
-| `game/` | caixa de saída do jogo (`outbox.jsonl`), caixa de entrada (`inbox.json`), último id visto (`seen.json`) | jogo / companion |
-| `shared/` | quadro de tarefas, linha do tempo, índices, adendos entre IA, consolidação de funcionalidades | companion |
-| `agents/<id>/` | memória e diário de cada IA (só a própria IA escreve) | via MCP |
-| `mods/<mod>/` | memória e lista de funcionalidades de cada mod | via MCP |
-| `perf/` | sessões de medição de desempenho | jogo e companion |
-| `reports/` | relatórios de crash e análise | companion |
-| `requests/` | pedidos antigos do jogo, já processados | companion |
-| `repos/` | repositórios git das branches de mods | companion |
-| `log/` | log do companion e erros capturados dentro do jogo | jogo e companion |
-| `workshop/` | cache de buscas no workshop | companion |
-| `dev/` | canal opcional de execução de Lua (desligado por padrão) | ver `dev/README.md` |
+O que o jogo grava (organização, perfis, ajustes, medições e quedas) fica em outro lugar, porque ele só deixa um mod gravar ali: `Documentos/Klei/DoNotStarveTogether/<sua conta>/client_save/unsafedata/`, nos arquivos que começam com `weaver.`.
 
-O formato de cada arquivo está em `docs/BRIDGE-PROTOCOL.md`.
+Apagar qualquer um dos dois zera aquela parte; o mod continua funcionando. Não edite à mão enquanto o jogo ou o companheiro estiverem abertos. O que é cada arquivo: `docs/BRIDGE-PROTOCOL.md`.

@@ -12,6 +12,7 @@
 --   ws_version  versão mais nova no workshop ("" se desconhecida)
 --   known_bad, load_failed, downloading, has_config (booleans)
 
+local tr = require("ww_lang").tr
 local U = require("ww_util")
 
 local Mods = {}
@@ -41,18 +42,6 @@ function Mods.source(name)
     return "local"
 end
 
--- nome da pasta de uma branch: "wwb-" + base do original + "-" + slug da branch
--- (ws<id> para mods do workshop, lo-<nome> para mods locais)
-function Mods.branch_folder(upstream, branch)
-    local base
-    if Mods.is_workshop(upstream) then
-        base = "ws" .. Mods.workshop_id(upstream)
-    else
-        base = "lo-" .. upstream
-    end
-    return Mods.BRANCH_PREFIX .. U.safe_key(base) .. "-" .. U.slug(branch)
-end
-
 function Mods.kind(info)
     return (type(info) == "table" and info.client_only_mod) and "client" or "server"
 end
@@ -69,11 +58,11 @@ end
 
 function Mods.type_label(style)
     if style == "client" then
-        return "Cliente"
+        return tr("Cliente")
     elseif style == "all_clients" then
-        return "Servidor · todos"
+        return tr("Servidor · todos")
     end
-    return "Servidor · host"
+    return tr("Servidor · host")
 end
 
 ------------------------------------------------------------------
@@ -94,11 +83,6 @@ function Mods.status(e)
     end
     return e.enabled and "on" or "off"
 end
-
-Mods.STATUS_LABEL = {
-    on = "Ligado", off = "Desligado", bad = "Falhou ao carregar",
-    downloading = "Baixando", update = "Atualização disponível",
-}
 
 ------------------------------------------------------------------
 -- busca, filtro e ordenação
@@ -131,35 +115,36 @@ function Mods.matches(e, q)
     return true
 end
 
--- f = { kind, source, group, tag, status, q, hidden }
--- Sem filtro, mods marcados como ocultos não aparecem; passe hidden = true para vê-los.
+-- f = { kind, source, group, tag, status, q, hidden, only_hidden }
+-- Mods marcados como escondidos não aparecem; hidden = true mostra todos e
+-- only_hidden = true mostra só eles.
 function Mods.filter(list, f)
     f = f or {}
+    local function wants(v)
+        return v ~= nil and v ~= "all" and v ~= ""
+    end
+    local function status_ok(e)
+        if not wants(f.status) then
+            return true
+        elseif f.status == "fav" then
+            return e.fav and true or false
+        elseif f.status == "active" or f.status == "on" then
+            return e.enabled and true or false
+        elseif f.status == "off" then
+            return not e.enabled
+        end
+        return Mods.status(e) == f.status
+    end
     local out = {}
     for _, e in ipairs(list) do
-        local keep = true
-        if f.kind and f.kind ~= "all" and e.kind ~= f.kind then
-            keep = false
-        elseif f.source and f.source ~= "all" and e.source ~= f.source then
-            keep = false
-        elseif f.group and f.group ~= "all" and not U.contains(e.groups or {}, f.group) then
-            keep = false
-        elseif f.tag and f.tag ~= "all" and not U.contains(e.tags or {}, f.tag) then
-            keep = false
-        elseif f.status and f.status ~= "all" then
-            if f.status == "fav" then
-                keep = e.fav and true or false
-            elseif f.status == "active" then
-                keep = Mods.status(e) ~= "off"
-            elseif Mods.status(e) ~= f.status then
-                keep = false
-            end
-        elseif not f.hidden and e.hidden then
-            keep = false
-        elseif f.q and f.q ~= "" and not Mods.matches(e, f.q) then
-            keep = false
-        end
-        if keep then
+        local hidden_ok = f.hidden or (f.only_hidden and e.hidden) or (not f.only_hidden and not e.hidden)
+        if hidden_ok
+            and (not wants(f.kind) or e.kind == f.kind)
+            and (not wants(f.source) or e.source == f.source)
+            and (not wants(f.group) or U.contains(e.groups or {}, f.group))
+            and (not wants(f.tag) or U.contains(e.tags or {}, f.tag))
+            and status_ok(e)
+            and (not wants(f.q) or Mods.matches(e, f.q)) then
             out[#out + 1] = e
         end
     end
@@ -206,12 +191,20 @@ end
 ------------------------------------------------------------------
 
 local HOOK_LABEL = {
-    components = "componente",
-    classes = "tela/widget",
-    prefabs = "prefab",
-    recipes = "receita",
-    rpc = "RPC de mod",
+    components = "component {1}",
+    classes = "class {1}",
+    prefabs = "prefab {1}",
+    recipes = tr("receita {1}"),
+    rpc = "RPC {1}",
+    files = tr("arquivo do jogo {1}"),
+    keys = tr("tecla {1}"),
+    stategraphs = "stategraph {1}",
+    brains = "brain {1}",
 }
+
+-- Aqui um mod desfaz o que o outro fez. Nos demais lugares (telas, componentes,
+-- prefabs) vários mods convivem bem, e avisar disso só assusta.
+Mods.RISKY = { files = true, recipes = true, rpc = true, keys = true }
 
 -- mods_index: state/shared/mods-index.json; is_enabled: função opcional para
 -- considerar só os mods ligados no mundo atual.
@@ -245,7 +238,7 @@ function Mods.conflicts(mods_index, is_enabled)
     local shared = {}
     for _, row in ipairs(out) do
         if #row.mods > 1 then
-            row.label = (HOOK_LABEL[row.category] or row.category) .. " " .. row.target
+            row.label = (HOOK_LABEL[row.category] or row.category .. " {1}"):gsub("{1}", function() return row.target end)
             table.sort(row.mods)
             shared[#shared + 1] = row
         end

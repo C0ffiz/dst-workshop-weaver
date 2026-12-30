@@ -66,6 +66,12 @@ function H.fail(msg)
     error(msg, 2)
 end
 
+-- o motor do jogo grava os bytes como vêm; o Lua do Windows trocaria \n por \r\n
+local open = io.open
+io.open = function(path, mode)
+    return open(path, mode == "w" and "wb" or mode)
+end
+
 -- pasta temporária própria desta execução (criada pelo run.py; aqui só subpastas)
 function H.tmpdir(sub)
     local base = WW_TEST_TMP or "."

@@ -1,109 +1,121 @@
-# Desenvolvimento de mods DST — o essencial para trabalhar aqui
+# Escrever mods para o DST
 
-Este guia cobre o que uma IA precisa para **ler, analisar e alterar** mods de
-Don't Starve Together com segurança. Fonte primária: os scripts do próprio jogo
-(`data/databundles/scripts.zip` da instalação — extraia para leitura, não
-versione). O que está aqui foi conferido no código do jogo 768736.
+Conferido nos scripts do jogo e em testes. A fonte da verdade é `data/databundles/scripts.zip` da instalação: abra ali o arquivo do componente, prefab ou tela que for usar. Não confie na memória para nome de evento, textura ou função.
 
-## 1. Anatomia de um mod
+## Arquivos
 
 ```
 <mod>/
-├─ modinfo.lua        obrigatório: metadados (executado pelo jogo num ambiente próprio)
-├─ modmain.lua        obrigatório: código (roda no menu E ao entrar num mundo)
-├─ modworldgenmain.lua opcional: alterações de geração de mundo
-├─ modservercreationmain.lua opcional: opções de tela de criação de servidor
-├─ modfrontendmain.lua / modclientmain.lua  tratados pelo MOTOR (não pelos
-│   scripts Lua); pouquíssimos mods os usam — não confie neles
-├─ scripts/           módulos carregados com require ou modimport
-├─ anim/ images/ sound/   assets (KTEX/ATLAS/ANIL — ver dstjs em RELATED-PROJECTS)
-└─ README.md / modinfo icon (.tex + xml de atlas)
+  modinfo.lua                nome, versão, tipo, opções
+  modmain.lua                entrada; roda no menu e ao entrar num mundo
+  modworldgenmain.lua        geração de mundo (opcional)
+  modservercreationmain.lua  tela de criar mundo (opcional)
+  scripts/                   módulos (require), prefabs, componentes, widgets
+  images/ anim/ sound/       .tex + .xml, .zip, .fev + .fsb
 ```
 
-Campos do `modinfo` que governam comportamento:
+`ww_mod_create` gera um mod que já abre, com o essencial no lugar.
 
-| Campo | Efeito |
-| --- | --- |
-| `client_only_mod = true` | roda só no cliente; entra em qualquer servidor |
-| `all_clients_require_mod = true` | todos precisam ter instalado (versão é verificada contra o workshop) |
-| `priority` | maior carrega primeiro; `-2000` carrega por último (bom para wrappers/medição) |
-| `configuration_options` | opções com `{name, label, hover, options: {{description, data}}, default}` |
-| `api_version = 10` | versão atual da API (diferente → mod marcado como falho) |
+`modinfo.lua` precisa de `name`, `description`, `author`, `version`, `api_version = 10`, `dst_compatible = true` e o tipo:
 
-## 2. Ambiente do `modmain.lua`
+| Tipo | Campos | Onde funciona |
+| --- | --- | --- |
+| cliente | `client_only_mod = true`, `all_clients_require_mod = false` | em qualquer servidor, só no PC de quem usa |
+| servidor | `client_only_mod = false`, `all_clients_require_mod = true` | só onde quem hospeda ligou; todos baixam |
 
-O mod roda num **sandbox**: os globais do jogo não existem como globais —
-estão em `GLOBAL`. Padrões verificados:
+`priority` maior carrega antes. `mod_dependencies` lista outros mods (`{ workshop = "workshop-123" }`); o jogo só resolve isso sozinho para mods de servidor.
+
+## Os dois ambientes (o erro mais comum)
+
+| | `modmain.lua` e `modimport` | arquivo carregado com `require` |
+| --- | --- | --- |
+| Globais do jogo | `GLOBAL.TheWorld` | `TheWorld` |
+| `GLOBAL` | existe | **não existe, e ler derruba o jogo** |
+| `pcall`, `os`, `io`, `tonumber`, `setmetatable`, `rawget` | `GLOBAL.pcall`… | direto |
+| `AddPrefabPostInit`, `GetModConfigData`… | direto | não existem; receba por parâmetro |
+
+Fora do `modmain`, o jogo usa `strict.lua`: ler uma global que não foi declarada é erro fatal. Para testar se existe, `rawget(_G, "TheWorld")`. Foi esse o defeito que derrubava o jogo ao ligar a primeira versão do Weaver.
 
 ```lua
-local G = GLOBAL                  -- ambiente real do jogo
-G.TheWorld, G.TheSim, G.KnownModIndex ...
-local Widget = require("widgets/widget")  -- require funciona; package.path
-                                          -- já inclui <mod>/scripts/
-modimport("meu_arquivo.lua")      -- carrega um arquivo do próprio mod no
-                                  -- MESMO ambiente do mod (não em _G)
-MODROOT                           -- "mods/<pasta-do-mod>/" relativo a data/
+-- modmain.lua
+AddClassPostConstruct("widgets/controls", function(self)
+    local Panel = require("widgets/meu_painel")   -- <mod>/scripts/widgets/meu_painel.lua
+    self.meu_painel = self:AddChild(Panel(self.owner))
+end)
 ```
 
-Ganchos que o ambiente fornece (todos em `GLOBAL` via `env.`):
-`AddClassPostConstruct("caminho/da/classe", fn)`, `AddPrefabPostInit`,
-`AddComponentPostInit`, `AddGamePostInit`, `AddSimPostInit`, `AddPlayerPostInit`,
-`AddRecipe*`, `AddLevelPreInit*`, `AddPrefabPostInitAny`, `GetModConfigData(nome)`
-— lista completa em `scripts/modutil.lua` do jogo.
+Dois mods com `scripts/widgets/painel.lua` brigam pelo mesmo nome de `require`: use um prefixo seu.
 
-Para arquivos do lado do motor que precisam dos objetos do jogo de forma
-testável, veja o padrão usado aqui: `scripts/ww_env.lua` / `ww_game.lua`
-(assessor `game(k)` com `bind()` para injeção de falsos).
+## Mudar o jogo sem atropelar os outros mods
 
-## 3. Como analisar um mod existente
+Da melhor para a pior opção:
 
-1. `modinfo.lua` — quem é, tipo (client/server), prioridade, opções.
-2. `modmain.lua` — os ganchos que ele instala (**pontos de alteração**).
-3. `scripts/` — módulos; procure `AddComponent`, `AddPrefab`,
-   `GLOBAL.` para saber o que ele toca.
-4. Registre o que aprendeu: `ww_features_append` (o que o mod **faz**) e
-   `ww_memory_append` (como ele **funciona por dentro**), sempre com `refs`
-   tipo `modmain.lua:120`. Isso alimenta a consolidação e a lista de
-   duplicatas — que é o que impede dois mods de fazerem a mesma coisa.
+1. Escutar um evento: `inst:ListenForEvent("onhitother", fn)`.
+2. Post init: `AddPrefabPostInit("torch", fn)`, `AddComponentPostInit("combat", fn)`, `AddClassPostConstruct("widgets/controls", fn)`, `AddPlayerPostInit(fn)`, `AddStategraphPostInit`, `AddBrainPostInit`.
+3. Embrulhar uma função, chamando a original e devolvendo **tudo** o que ela devolve:
+   ```lua
+   local old = self.OnUpdate
+   function self:OnUpdate(...)
+       antes(self)
+       return old(self, ...)
+   end
+   ```
+4. Copiar um arquivo do jogo para `scripts/` do mod: troca o arquivo inteiro, quebra a cada atualização e apaga o que outro mod fez. Evite.
 
-## 4. Regras para alterar código de mod
+`ww_mod_structure` mostra quais destes um mod usa. `state/shared/mods-index.json` mostra quem mais mexe no mesmo lugar.
 
-- **Comente cada função** que criar ou alterar substancialmente (o que faz e
-  por quê), no idioma dos comentários do mod alvo.
-- Mantenha o estilo do mod alvo (indentação, nomes). Código que parece não
-  pertencer aliena o autor original.
-- Não mude `all_clients_require_mod`/`client_only_mod` sem entender o impacto:
-  mods `all_clients_require_mod` são verificados por versão contra o workshop.
-- **Branch em vez de editar por cima**: para alterar um mod do workshop, crie
-  uma branch (pasta `wwb-…`) — o original continua intacto e desligado. Isso é
-  feito pelo companheiro (motor de branch/merge), não à mão.
-- Depois de alterar um mod, **registre a mudança**:
-  `ww_features_append` com `kind: "change"`/`"fix"` e refs.
+## Cliente e servidor
 
-## 5. Armadilhas já vividas aqui
+- Num prefab, tudo antes de `if not TheWorld.ismastersim then return inst end` roda nos dois lados. Componentes de servidor não existem no cliente: use `inst.replica.<componente>` e confira se é `nil`.
+- `ThePlayer` é `nil` no menu e nos primeiros quadros do mundo.
+- Um mod de cliente só enxerga o que o servidor manda: não vê o conteúdo de um baú fechado.
+- Ação no mundo passa por RPC: `AddModRPCHandler` e `SendModRPCToServer`. O servidor precisa conferir distância e dono, porque o cliente pode mentir.
 
-- **`%c`, `%s`, `%w` do Lua no Windows** classificam bytes 0x80–0xFF de forma
-  dependente do runtime e corrompem UTF-8 (nomes de mods em chinês/coreano).
-  Use classes explícitas por byte ou iteração por code point (ver
-  `ww_util.fold`). Já foi um defeito real deste projeto.
-- **JSON do jogo**: `json.encode` nativo transforma tabela vazia em `[]`; por
-  isso o Weaver usa codificador próprio (`ww_util.json_encode`) que distingue
-  `{}` de `[]` e ordena chaves.
-- **`os.time()` tem resolução de segundos** — nunca use como ordenador fino;
-  no Lua o relógio do jogo é `GetTime()`/`os.clock()`.
-- **`io.open` roda com cwd em `data/`** — caminhos para fora usam `../`
-  (ex.: `../mods/<mod>/state/...`).
-- **Um mod que erra no carregamento** vai para `ModManager.failedmods` e é
-  desabilitado pelo jogo (`DisableBecauseBad`). Para testar sintaxe sem abrir o
-  jogo: carregar com `loadstring`/Lua 5.1 (`tests/lua/spec_motor.lua` faz isso).
+## Interface
 
-## 6. Testando alterações
+- Telas: `Screen` com `TEMPLATES` de `widgets/redux/templates` (`RectangleWindow`, `StandardButton`, `ScrollingGrid`).
+- HUD: `AddClassPostConstruct("widgets/controls", …)`. Âncoras `ANCHOR_*` e `SCALEMODE_PROPORTIONAL`, para acompanhar a resolução.
+- Tecla: `TheInput:AddKeyUpHandler(KEY_F8, fn)`. Antes de agir, ignore se `ThePlayer.HUD:HasInputFocus()` (chat ou console aberto).
+- Imagem: `ww_make_tex` converte PNG para `.tex` + `.xml`. Lados em potência de 2. Um `.tex` com a plataforma errada no cabeçalho **fecha o jogo sem erro de Lua** (`Assert failure 'Platform() == PLATFORM_OPENGL'`), e o ícone de um mod desligado já basta: a tela de Mods carrega todos. O certo é 0.
+- Emoji aparece como quadrado vermelho: as fontes do jogo não têm.
 
-- Lógica pura → teste em `tests/lua/spec_*.lua` (roda em Lua 5.1 e LuaJIT de
-  verdade, via lupa).
-- Módulo de motor → falsos com `bind()` (ver `tests/lua/spec_motor.lua`).
-- Mod inteiro → sintaxe fora do jogo + entrada num mundo real para o teste
-  funcional (passo a passo em `docs/TESTING.md`).
-- Servidor dedicado (`bin64/dontstarve_dedicated_server_nullrenderer_x64.exe`)
-  carrega modinfo de todos os mods — útil para pegar erro de modinfo, mas não
-  roda mod só-cliente.
+## Lua no Windows
+
+- Lua 5.1: sem `goto`, sem `//`, sem operadores de bits, sem inteiros de 64 bits.
+- `string.lower`, `string.upper`, `%w`, `%a`, `%d`, `%s` e `%c` seguem o idioma do Windows e quebram acentos e chinês em UTF-8. Use classes explícitas: `[A-Za-z0-9]`, `[0-9]`.
+- `modinfo.lua` roda quase sem nada: não há `ipairs`, `pairs` nem `string`. Use `for i = 1, #t` e concatenação.
+- `local lista = Lista(function() lista:Set() end)` fecha o jogo ao clicar: dentro da função, `lista` ainda não é a variável local. Separe: `local lista` numa linha, `lista = Lista(...)` na outra. O `ww_mod_check` acusa.
+- `json.encode` transforma tabela vazia em `[]`.
+- Texto vindo de fora (nome de jogador, nome de mod) pode ter `%`: escape antes de usar em `gsub` ou `string.format`.
+
+## Guardar dados
+
+O motor não deixa um mod gravar onde quiser. Medido no jogo (versão 768999):
+
+| | |
+| --- | --- |
+| Ler | qualquer arquivo: `io.open("../mods/<mod>/arquivo.json", "rb")` |
+| Gravar | só `io.open("unsafedata/nome.json", "w")`. O modo é `"w"` exato, sem subpasta, terminando em `.json`, `.txt` ou `.xml` |
+| Fora disso | volta `nil` com "No such file or directory", ou erro `invalid filepath`. **Nada aparece no log** |
+| `"a"` | abre se o arquivo existe, mas não escreve. Leia tudo e grave de novo |
+| `os.rename`, `os.remove`, `os.execute`, `os.getenv`, `io.popen` | não existem |
+| `arquivo:seek()` | **fecha o jogo** |
+
+`unsafedata/` fica em `Documentos/Klei/DoNotStarveTogether/<conta>/client_save/`. Para poucos dados, `TheSim:SetPersistentString("nome", texto, false, cb)` e `GetPersistentString` fazem o mesmo em `client_save/`. Confira sempre o retorno e avise quando não gravar.
+
+## Internet e outros programas
+
+- `TheSim:QueryServer` só aceita endereços da Klei e deste computador (`127.0.0.1`, `localhost`). Em qualquer outro, a função de resposta **nunca é chamada**: ponha sempre um prazo.
+- `VisitURL` abre só `http://` e `https://`, no navegador. Não há como abrir uma pasta ou um programa.
+- Precisa de algo de fora? Peça ao companheiro do Weaver (`docs/BRIDGE-PROTOCOL.md`), como faz `scripts/ww_workshop.lua`.
+
+## Testar
+
+0. Regras e telas: `python tests/game/run.py --mod <mod>` roda `<mod>/tests/spec_*.lua` contra os scripts reais do jogo e, com `--render`, desenha as telas.
+1. `ww_mod_check <mod>`: acha `GLOBAL` no lugar errado, nome que não existe no `modmain` e `modinfo` incompleto. Não compila o Lua.
+2. No jogo, com o jogador: ligar o mod em Weaver > Mods e entrar num mundo. `ww_game_errors` lê o log e aponta o mod.
+3. Com "Deixar a IA rodar código no jogo" ligado em Ajustes, `ww_game_exec` responde na hora: `return ThePlayer.prefab`.
+
+Mod de servidor, ou parte sem tela: o servidor dedicado que vem com o jogo roda o motor de verdade em 10 segundos. `tests/motor/run.mjs` mostra como.
+
+Não há como garantir que um mod funciona só lendo o código. Se não testou no jogo, diga.

@@ -5,27 +5,11 @@
 
 local U = require("ww_util")
 local Mods = require("ww_mods")
+local G = require("ww_g")
 
--- No jogo, os arquivos do mod rodam no ambiente do mod, onde os objetos do
--- motor ficam em GLOBAL. Fora do jogo (testes), GLOBAL não existe e usa-se _G;
--- bind() injeta os objetos falsos por cima.
-local G = type(GLOBAL) == "table" and GLOBAL or _G
-
-local E = { overrides = {} }
-
--- Substitui por inteiro (não mescla): cada teste começa do zero.
-function E.bind(t)
-    E.overrides = {}
-    for k, v in pairs(t or {}) do
-        E.overrides[k] = v
-    end
-end
-
-local function game(k)
-    return E.overrides[k] ~= nil and E.overrides[k] or G[k]
-end
-
-E.game = game -- para os testes conferirem a injeção
+local E = {}
+E.bind = G.bind -- os testes trocam os objetos do jogo por falsos
+local game = G.get
 
 ------------------------------------------------------------------
 -- leituras do motor, todas protegidas
@@ -118,11 +102,24 @@ function E.workshop_version(name)
     return (ok and type(v) == "string") and v or ""
 end
 
+-- nome da pasta → true para o que está carregado nesta sessão do jogo
+function E.loaded_set()
+    local mm = game("ModManager")
+    local set = {}
+    if mm ~= nil and type(mm.GetEnabledModNames) == "function" then
+        local ok, names = pcall(mm.GetEnabledModNames, mm)
+        for _, n in ipairs(ok and type(names) == "table" and names or {}) do
+            set[n] = true
+        end
+    end
+    return set
+end
+
 ------------------------------------------------------------------
 -- entrada de mod
 ------------------------------------------------------------------
 
-local function build_entry(store, name, ctx, slot_sets, dl)
+local function build_entry(store, name, ctx, slot_sets, dl, loaded)
     local idx = game("KnownModIndex")
     local info = E.info_of(idx, name)
     local version = info and info.version or ""
@@ -135,16 +132,21 @@ local function build_entry(store, name, ctx, slot_sets, dl)
         author = info and info.author or "",
         description = info and info.description or "",
         source = Mods.source(name),
+        icon_atlas = info and info.icon_atlas or nil,
+        icon = info and info.icon or nil,
+        iconpath = info and info.iconpath or nil,
         has_config = info ~= nil and type(info.configuration_options) == "table"
             and (info.configuration_options[1] ~= nil or next(info.configuration_options) ~= nil),
     }
 
-    if ctx == "world" then
-        local mm = game("ModManager")
-        if mm ~= nil and type(mm.GetEnabledModNames) == "function" then
-            local ok, names = pcall(mm.GetEnabledModNames, mm)
-            e.enabled = ok and U.contains(names or {}, name) or false
-        end
+    -- loaded  = carregado nesta sessão do jogo (o que está valendo agora)
+    -- enabled = como o jogador quer (vale a partir do próximo carregamento)
+    -- pending = os dois diferem: falta reaplicar (menu) ou sair do mundo
+    e.loaded = loaded[name] == true
+    if ctx == "world" and e.kind == "server" then
+        e.enabled = e.loaded -- quem manda é o mundo, não o cliente
+    elseif ctx == "world" and idx == nil then
+        e.enabled = e.loaded
     else
         e.enabled = E.enabled_any(idx, name)
         if e.kind == "server" and not e.enabled then
@@ -152,15 +154,19 @@ local function build_entry(store, name, ctx, slot_sets, dl)
             e.enabled = e.in_slots ~= nil
         end
     end
+    e.pending = e.kind == "client" and e.enabled ~= e.loaded
 
     if e.source == "workshop" then
         e.ws_version = E.workshop_version(name)
-        e.out_of_date = e.ws_version ~= "" and string.lower(e.ws_version) ~= string.lower(version)
+        e.out_of_date = info ~= nil and e.ws_version ~= "" and string.lower(e.ws_version) ~= string.lower(version)
         e.downloading = dl.client[name] ~= nil or dl.server[name] ~= nil
     end
 
-    local idx_ok, known_bad = pcall(idx.IsModKnownBad, idx, name)
-    e.known_bad = idx_ok and known_bad or false
+    local idx_ok, known_bad = false, nil
+    if idx ~= nil and type(idx.IsModKnownBad) == "function" then
+        idx_ok, known_bad = pcall(idx.IsModKnownBad, idx, name)
+    end
+    e.known_bad = idx_ok and known_bad and true or false
     e.load_failed = info ~= nil and info.failed and true or false
 
     -- padrões antes do catálogo: toda entrada tem os mesmos campos
@@ -187,16 +193,18 @@ end
 -- listas
 ------------------------------------------------------------------
 
--- ctx: "frontend" (menu: estado global dos mods de cliente, ligado-em-algum-
--- mundo para os de servidor) ou "world" (dentro de um mundo: o que está ativo).
+-- ctx: "frontend" (menu) ou "world" (dentro de um mundo). Mod de cliente mostra
+-- a escolha do jogador nos dois; mod de servidor, no menu, conta como ligado se
+-- algum mundo salvo o usa e, no mundo, se está carregado.
 -- Devolve lista ordenada no padrão de ww_mods (favoritos, ordem, título).
 function E.entries(store, ctx)
     local slot_sets = E.slot_sets()
     local dl_client, dl_server = E.download_lists()
+    local loaded = E.loaded_set()
     local list = {}
     for _, name in ipairs(E.dir_names()) do
         list[#list + 1] = build_entry(store, tostring(name), ctx or "frontend",
-            slot_sets, { client = dl_client, server = dl_server })
+            slot_sets, { client = dl_client, server = dl_server }, loaded)
     end
     return Mods.sort(list)
 end

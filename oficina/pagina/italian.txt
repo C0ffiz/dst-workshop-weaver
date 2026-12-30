@@ -1,0 +1,27 @@
+Workshop Weaver
+
+[b]Gestisci le tue mod senza uscire dal gioco e cambiale a metà partita.[/b] Attiva, disattiva, configura, organizza, aggiorna e scopri quale mod rallenta o fa crashare il tuo gioco.
+
+Solo client: gira sul tuo computer e funziona su qualsiasi server che accetti mod client. Nessun altro deve averla.
+
+[h1]Cambiare mod a metà partita[/h1]
+Giochi sul server di qualcuno e vuoi attivare o disattivare una mod? Fallo lì stesso e clicca su [b]Riconnetti e applica[/b]. Esci e torni nello stesso posto con le mod già cambiate, in circa 20 secondi e senza passare dal menu. Funziona anche dalle caverne. Se il server ha una password, il gioco la chiede di nuovo; il Weaver non la salva mai.
+
+[h1]Cosa fa[/h1]
+[list]
+[*][b]Mod[/b]: attiva, disattiva e configura, avvisando quando una mod ne richiede un'altra. Preferite, etichette, note, gruppi che si attivano insieme e [b]profili[/b] che cambiano tutto l'insieme in un colpo.
+[*][b]Workshop[/b]: mostra quali mod hanno una versione nuova e ne aggiorna una o tutte.
+[*][b]Prestazioni[/b]: misura quanto di ogni fotogramma va al motore, al gioco e a ogni mod, e dice cosa è fuori dal normale.
+[*][b]Diagnostica[/b]: quando una mod fa crashare il gioco, mostra quale. La schermata di errore del gioco riceve un pulsante che disattiva solo quella.
+[*][b]Sessione Klei[/b]: si rinnova da sola se scade mentre giochi. Altrimenti andare nelle caverne finisce in una schermata nera.
+[/list]
+
+[h1]Come aprirlo[/h1]
+Dal pulsante nel menu principale, dal menu di pausa o con il tasto [b]\[/b], che puoi cambiare nelle Opzioni. Nelle 11 lingue del gioco.
+
+[h1]Buono a sapersi[/h1]
+[list]
+[*]Le mod server si attivano per mondo, nei mondi che ospiti. Sul server degli altri cambiano solo le tue mod client.
+[*]Le tue liste, i profili e le misure restano sul tuo computer.
+[*]La [url=https://github.com/C0ffiz/dst-workshop-weaver]versione GitHub[/url] aggiunge la ricerca del Workshop nel gioco, le tue versioni di una mod e assistenti IA, con un piccolo programma che gira fuori dal gioco. La documentazione è in portoghese. Con entrambe installate, lavora solo quella di GitHub.
+[/list]

@@ -8,13 +8,13 @@
 !/state/shared/
 !/state/agents/
 !/state/mods/
-!/state/perf/
 !/state/reports/
 !/state/requests/
 !/state/log/
 !/state/workshop/
 !/state/repos/
 !/state/dev/
+!/state/trash/
 /state/*/**
 !/state/*/.gitkeep
 !/state/shared/seed-*.md
@@ -30,6 +30,11 @@
 !/workspace/bin/.gitkeep
 /workspace/*.log
 
+# ---- memória local das ferramentas de IA (fala dos mods deste computador) --------
+/.claude/settings.local.json
+/.claude/agent-memory/
+/.claude/agent-memory-local/
+
 # ---- arquivos locais / editor ----------------------------------------------------
 Thumbs.db
 desktop.ini
@@ -40,3 +45,6 @@ desktop.ini
 .vscode/
 .idea/
 *.log
+
+# ---- cache do Python (testes e imagens da Oficina) ---------------------------------
+__pycache__/

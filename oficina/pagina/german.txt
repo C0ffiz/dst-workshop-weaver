@@ -1,0 +1,27 @@
+Workshop Weaver
+
+[b]Verwalte deine Mods, ohne das Spiel zu verlassen, und wechsle sie mitten in der Partie.[/b] Einschalten, ausschalten, einstellen, ordnen, aktualisieren und herausfinden, welche Mod dein Spiel bremst oder abstürzen lässt.
+
+Nur Client: läuft auf deinem Computer und auf jedem Server, der Client-Mods erlaubt. Sonst braucht sie niemand.
+
+[h1]Mods mitten im Spiel wechseln[/h1]
+Du spielst auf einem fremden Server und willst eine Mod ein- oder ausschalten? Mach es gleich dort und klicke auf [b]Neu verbinden[/b]. Du gehst hinaus und kommst mit den geänderten Mods an dieselbe Stelle zurück, in etwa 20 Sekunden und ohne das Hauptmenü. Das klappt auch in den Höhlen. Hat der Server ein Passwort, fragt das Spiel erneut danach; der Weaver speichert es nie.
+
+[h1]Was sie macht[/h1]
+[list]
+[*][b]Mods[/b]: einschalten, ausschalten und einstellen, mit Hinweis, wenn eine Mod eine andere braucht. Favoriten, Etiketten, Notizen, Gruppen, die zusammen angehen, und [b]Profile[/b], die alles auf einmal wechseln.
+[*][b]Workshop[/b]: zeigt, welche Mods eine neue Version haben, und aktualisiert eine oder alle.
+[*][b]Leistung[/b]: misst, wie viel von jedem Bild an Engine, Spiel und jede Mod geht, und sagt, was aus dem Rahmen fällt.
+[*][b]Diagnose[/b]: zeigt nach einem Absturz, welche Mod schuld war. Der Fehlerbildschirm des Spiels bekommt einen Knopf, der nur diese ausschaltet.
+[*][b]Klei-Sitzung[/b]: erneuert sich selbst, wenn sie im Spiel abläuft. Sonst endet der Weg in die Höhlen mit einem schwarzen Bild.
+[/list]
+
+[h1]So öffnest du sie[/h1]
+Über den Knopf im Hauptmenü, das Pausenmenü oder die Taste [b]\[/b], die du in den Optionen ändern kannst. In allen 11 Sprachen des Spiels.
+
+[h1]Gut zu wissen[/h1]
+[list]
+[*]Server-Mods werden pro Welt eingeschaltet, in den Welten, die du hostest. Auf fremden Servern ändern sich nur deine eigenen Client-Mods.
+[*]Deine Listen, Profile und Messungen bleiben auf deinem Computer.
+[*]Die [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub-Version[/url] bringt zusätzlich die Workshop-Suche im Spiel, eigene Versionen von Mods und KI-Assistenten, mit einem kleinen Programm, das außerhalb des Spiels läuft. Ihre Dokumentation ist auf Portugiesisch. Sind beide installiert, arbeitet nur die von GitHub.
+[/list]

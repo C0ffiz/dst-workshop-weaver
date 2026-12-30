@@ -106,49 +106,47 @@ T.test("util.strip_null: remove nulls em qualquer profundidade", function()
     T.eq(t.e[3], 3)
 end)
 
-T.test("util.fs: grava, lê, substitui, anexa e remove", function()
+T.test("util.fs: grava e lê; arquivo do jogo vai achatado para a pasta dele", function()
     local dir = T.tmpdir("util_fs") .. "/"
-    local fs = U.fs(dir)
-    T.eq(fs:read("naoexiste.json"), nil)
-    T.eq(fs:exists("a.txt"), false)
-    T.ok(fs:write("sub/a.txt", "primeiro"), "criar")
-    T.eq(fs:read("sub/a.txt"), "primeiro")
-    T.ok(fs:write("sub/a.txt", "segundo mais longo"), "substituir")
-    T.eq(fs:read("sub/a.txt"), "segundo mais longo")
-    T.eq(fs:exists("sub/a.txt"), true)
-    T.eq(fs:exists("sub/a.txt.tmp"), false)
-    T.ok(fs:append("sub/b.jsonl", '{"n":1}'))
-    T.ok(fs:append("sub/b.jsonl", '{"n":2}'))
-    T.eq(fs:read("sub/b.jsonl"), '{"n":1}\n{"n":2}\n')
-    T.ok(fs:remove("sub/a.txt"))
-    T.eq(fs:exists("sub/a.txt"), false)
-    -- pasta que não existe é criada
-    T.ok(fs:write("novo/sub/mais/arq.txt", "ok"), "criar pastas")
-    T.eq(fs:read("novo/sub/mais/arq.txt"), "ok")
-    -- mas um arquivo não vira pasta
-    fs:write("arq.txt", "x")
-    local okw, errw = fs:write("arq.txt/dentro.txt", "x")
-    T.eq(okw, false)
-    T.ok(type(errw) == "string")
+    T.tmpdir("util_fs/state/shared")
+    T.tmpdir("util_fs/own")
+    local fs = U.fs(dir .. "state/", dir .. "own/")
+    T.eq(fs:path("shared/board.json"), dir .. "state/shared/board.json")
+    T.eq(fs:path("perf/sessions/a b.json"), dir .. "own/weaver.perf.sessions.a b.json")
+    T.eq(fs:path("settings.json"), dir .. "own/weaver.settings.json")
+    T.eq(fs:path("log/crashes.jsonl"), dir .. "own/weaver.log.crashes.jsonl.txt", "o motor só grava .json, .txt e .xml")
+    T.eq(fs:read("settings.json"), nil)
+    T.ok(fs:write("settings.json", "primeiro"))
+    T.ok(fs:write("settings.json", "ção\n"), "substituir")
+    T.eq(fs:read("settings.json"), "ção\n")
+    T.ok(fs:clear("settings.json"))
+    T.eq(fs:read("settings.json"), "")
+    local ok, err = U.fs(dir, dir .. "nao/existe/"):write("settings.json", "x")
+    T.eq(ok, false)
+    T.ok(type(err) == "string")
 end)
 
-T.test("util.fs: read_tail devolve só linhas inteiras do fim", function()
-    local dir = T.tmpdir("util_tail") .. "/"
-    local fs = U.fs(dir)
-    local lines = {}
-    for i = 1, 40 do
-        lines[#lines + 1] = string.format('{"linha":%02d,"texto":"xxxxxxxxxxxxxxxxxxxx"}', i)
+T.test("util.fs: append guarda só as últimas linhas", function()
+    local fs = U.fs(T.tmpdir("util_append") .. "/")
+    for i = 1, 7 do
+        T.ok(fs:append("log/crashes.jsonl", '{"n":' .. i .. "}", 3))
     end
-    fs:write("log.jsonl", table.concat(lines, "\n") .. "\n")
-    local tail = fs:read_tail("log.jsonl", 150)
-    T.ok(#tail < 300, "tail deve ser curto: " .. #tail)
-    local rows = U.jsonl(tail)
-    T.ok(#rows >= 2 and #rows <= 3, "devolve 2 ou 3 linhas inteiras, veio " .. #rows)
-    T.eq(rows.bad, 0)
-    T.eq(rows[#rows].linha, 40)
-    T.eq(rows[1].linha, 41 - #rows)
-    T.eq(fs:read_tail("log.jsonl", 100000), table.concat(lines, "\n") .. "\n")
-    T.eq(fs:read_tail("nada.jsonl", 100), "")
+    T.eq(fs:read("log/crashes.jsonl"), '{"n":5}\n{"n":6}\n{"n":7}\n')
+end)
+
+T.test("util.fs: gravação recusada pelo motor nunca derruba, só devolve falso", function()
+    local real = io.open
+    local fs = U.fs("../mods/x/state/", "unsafedata/")
+    -- as três formas de o motor dizer não
+    for _, refuse in ipairs({ function() return nil, "No such file or directory" end, function() error("invalid filepath") end,
+        function() return { write = function() return nil end, close = function() end } end }) do
+        io.open = refuse
+        local called, ok, err = pcall(fs.write, fs, "settings.json", "x")
+        io.open = real
+        T.eq(called, true)
+        T.eq(ok, false)
+        T.ok(type(err) == "string")
+    end
 end)
 
 T.test("util.texto: trim, utf8len, truncate, one_line", function()

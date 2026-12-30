@@ -1,191 +1,142 @@
-# Protocolo de arquivos (jogo ↔ companion ↔ IA)
+# Arquivos trocados entre o jogo, o companheiro e as IAs
 
-Todos os caminhos são relativos à pasta do mod. Quem grava o quê:
+Como o jogo, o companheiro e as IAs trocam informação. As ferramentas `ww_*` já fazem tudo isto; leia só se for mudar o Weaver.
 
-| Arquivo | Jogo (Lua) | Companion (Node) | IA |
-| --- | --- | --- | --- |
-| `state/catalog.json` | lê e grava | lê e grava (ferramentas MCP) | via MCP |
-| `state/game/outbox.jsonl` | **só anexa** | lê; guarda cursor | lê |
-| `state/game/inbox.json` | lê | **reescreve** (atômico) | via MCP |
-| `state/game/seen.json` | grava | — | — |
-| `state/shared/board.json` + `board.log.jsonl` | lê | lê e grava | via MCP |
-| `state/shared/events.jsonl` | — | **só anexa** (cadeia de hashes) | via MCP |
-| `state/shared/index.json` | lê | grava | — |
-| `state/shared/mods-index.json` | lê | grava | lê |
-| `state/shared/addenda.jsonl` | — | só anexa | via MCP |
-| `state/agents/<id>/*` | — | só via MCP | **só o próprio dono**, via MCP |
-| `state/mods/<mod>/*.jsonl` | — | só via MCP | só anexa, via MCP |
-| `state/perf/sessions/*.json` | grava | lê e grava | lê |
-| `state/reports/*.json` | lê | grava | lê |
+## Onde cada arquivo mora
 
-Regras que valem para todos:
+O motor do jogo só deixa um mod gravar numa pasta. Então vale de quem é o arquivo:
 
-1. **Anexar nunca apaga.** Arquivos `.jsonl` só crescem. Corrigir é lançar uma entrada
-   nova que referencia a antiga (`supersedes`) ou que faz um adendo (`addendum_for`).
-2. **Ninguém escreve na memória de outra IA.** Para acrescentar algo, use um adendo em
-   `state/shared/addenda.jsonl` citando arquivo e entrada.
-3. **Gravação atômica.** JSON inteiro é escrito em `.tmp` e depois renomeado.
-4. **Toda mudança vira evento** em `state/shared/events.jsonl` (com `agent`, `summary` e `ref`).
-5. UTF-8 sem BOM, LF, uma entrada JSON por linha, chaves em ordem estável.
+- **Quem grava é o jogo:** `Documentos/Klei/DoNotStarveTogether/<conta>/client_save/unsafedata/`, com o caminho achatado. `game/outbox.jsonl` vira `weaver.game.outbox.jsonl.txt`.
+- **O resto:** `state/`, na pasta do mod. O jogo lê daqui, mas não grava.
 
-## 1. `state/game/outbox.jsonl` — do jogo para fora
+Em código usa-se sempre o nome da tabela. Quem traduz é `U.fs` (`scripts/ww_util.lua`) no jogo e `statePath` (`workspace/lib/store.mjs`) no companheiro; as duas têm a mesma lista. As regras do motor estão em `ai/MOD-DEVELOPMENT.md`.
 
-Uma linha por mensagem, na ordem em que acontecem:
+O jogo não grava de uma vez só: um arquivo dele pode aparecer vazio ou cortado por um instante. Quem lê ignora e tenta de novo; nunca trate isso como "não há nada".
 
-```json
-{"seq":12,"ts":1797984000,"ww":"0.1.0","ctx":"client","kind":"task.create","data":{}}
-```
+Regras gerais: UTF-8 sem BOM, quebra LF, uma entrada JSON por linha nos `.jsonl`. JSON inteiro é gravado num temporário e renomeado. Quem lê, muda e grava do lado do Node passa por `withLock` (`state/shared/.lock`), porque vários processos escrevem juntos. `.jsonl` só cresce.
 
-- `seq`: contador da sessão do jogo (começa em 1 a cada execução). Para ordenar entre
-  sessões use `ts` e a posição no arquivo.
-- `ctx`: `frontend` (menu), `client` (em mundo) ou `server`.
-- `kind` e `data`:
-
-| kind | data | Quando |
+| Arquivo | Quem grava | Conteúdo |
 | --- | --- | --- |
-| `hello` | `{game_version, root, io}` | ao carregar o mod |
-| `mods.snapshot` | `{mods:[{name,title,kind,enabled,version,source}], world}` | ao abrir o painel e ao sair do mundo |
-| `task.create` | `{title, body, kind, mod}` | pedido escrito pelo jogador |
-| `perf.session` | `{id, file, summary}` | fim de uma medição |
-| `loadfail` | `{mods:[{name,error}]}` | mod que falhou ao carregar neste mundo |
-| `catalog.changed` | `{rev}` | o jogador organizou mods no painel |
-| `event` | `{name, data}` | `world.enter`, `world.leave`, `weaver.error` |
+| `game/outbox.jsonl` | jogo | pedidos e acontecimentos |
+| `game/outbox.cursor` | companheiro | `{boxes: {<caixa>: seq}}`: até onde já leu |
+| `game/inbox.json` | companheiro | avisos para a tela do jogo |
+| `game/seen.json` | jogo | último aviso já mostrado |
+| `game/daemon.json` | companheiro | processo que está cuidando do jogo; um com código mais novo toma o lugar |
+| `catalog.json`, `catalog.bak.json` | jogo e companheiro | organização feita pelo jogador; cópia para o caso de o jogo cair gravando |
+| `settings.json` | jogo | ajustes da página Ajustes |
+| `shared/board.json`, `BOARD.md` | companheiro | tarefas; o `.md` é gerado |
+| `shared/tasks/<id>.md` | companheiro | notas de cada tarefa |
+| `shared/events.jsonl` | companheiro | linha do tempo encadeada |
+| `shared/addenda.jsonl` | companheiro | avisos entre IAs |
+| `shared/index.json` | companheiro | o que o jogo precisa listar |
+| `shared/mods-index.json` | companheiro | o que cada mod altera; repetidos |
+| `shared/branch-view.json` | companheiro | mudanças da versão aberta na janela Mudanças |
+| `shared/workshop-search.json` | companheiro | última busca pedida pela página Workshop |
+| `shared/last-snapshot.json` | companheiro | última lista de mods vista no jogo |
+| `mods/<mod>/` | companheiro | `memory.jsonl`, `features.jsonl`, `structure.json` e os `.md` gerados |
+| `agents/<id>/` | companheiro | memória e diário de cada IA |
+| `perf/latest.json`, `perf/sessions/<id>.json` | jogo | medições |
+| `log/crashes.jsonl`, `log/game-errors.log` | jogo | quedas; erros do próprio Weaver |
+| `dev/request.json`, `dev/response.json` | IA; jogo | Lua para rodar no jogo |
+| `repos/<versão>/` | companheiro | histórico das versões e `merge/` com as disputas |
+| `trash/`, `backups/` | companheiro; instalador | versões apagadas; cópias antes de instalar |
 
-`mod.kind` é `client` ou `server`; `source` é `workshop`, `local`, `branch` ou `weaver`.
-
-## 2. `state/game/inbox.json` — de fora para o jogo
-
-Reescrito por inteiro pelo companion (últimos 50 itens, o mais novo no fim):
-
-```json
-{"hb":1797984050,"seq":7,"items":[
-  {"id":7,"ts":1797984045,"kind":"message","agent":"claude-code","text":"Pronto: …","task":"T-0003"}
-]}
-```
-
-- `hb`: hora do companion. Se estiver velha, o painel mostra "companion inativo".
-- `kind`: `message` (resposta de IA), `notice` (aviso do companion), `task` (mudança de tarefa), `perf` (análise pronta).
-- O jogo guarda em `state/game/seen.json` o maior `id` já mostrado:
-  `{"inbox":7}`.
-
-## 3. `state/catalog.json` — organização feita pelo jogador
-
-```json
-{
-  "version": 1, "rev": 3, "updated": 1797984000,
-  "mods": {
-    "workshop-345692228": {"fav": true, "tags": ["interface"], "groups": ["base"], "order": 0, "note": "", "hidden": false}
-  },
-  "groups": {"base": {"name": "Meu mundo base", "order": 1}},
-  "tags":   {"interface": {"name": "Interface"}}
-}
-```
-
-- A chave de cada mod é o **nome da pasta do mod** (`workshop-<id>`, `wwb-…` ou o nome local).
-- `rev` cresce a cada gravação, por qualquer lado. Antes de reescrever, reler e conferir `rev`.
-
-## 4. Quadro compartilhado
-
-`state/shared/board.json` é o estado atual; `board.log.jsonl` é o histórico.
+## Do jogo para fora: `game/outbox.jsonl`
 
 ```json
-{"version":1,"seq":41,"updated":1797984000,"tasks":{
-  "T-0003":{"id":"T-0003","title":"Reduzir custo do minimapa","status":"in_progress",
-            "kind":"perf","source":"in-game","owner":"claude-code","mod":"workshop-345692228",
-            "priority":1,"created":1797983900,"updated":1797984000,"created_by":"player",
-            "summary":"Medindo; suspeito: atualização por frame",
-            "detail":"texto do pedido","refs":["state/perf/sessions/2026-12-22_21-30-05_client.json"],"notes":2}
-}}
+{"box":"694a1b2c-3f"}
+{"seq":12,"ts":1798000000,"ww":"0.2.0","ctx":"client","kind":"task.create","data":{}}
 ```
 
-- `status`: `planned` · `in_progress` · `blocked` · `done` · `cancelled`
-- `source`: `in-game` (pedido do jogador), `ai`, `user` (terminal), `companion`
-- `created_by`: `player` ou o id da IA.
-- Notas e discussão de cada tarefa ficam em `state/shared/tasks/<id>.md`, só anexadas,
-  cada bloco começando com `### [agent-id] AAAA-MM-DD HH:MM`.
+O motor não acrescenta ao fim de um arquivo, então o jogo regrava a caixa inteira a cada pedido. A 1ª linha dá o nome da caixa. `seq` só cresce dentro dela, também entre uma sessão e outra. `ctx` é `frontend` (menu) ou `client` (mundo).
 
-`state/shared/BOARD.md` é gerado a partir do JSON (índice legível, uma linha por tarefa).
+O companheiro aplica o que tem `seq` maior que o último lido e responde em `inbox.json`, `"ack":{"box":"694a1b2c-3f","seq":12}`; o jogo tira da caixa o que já foi lido. Sem companheiro, ficam os 200 pedidos mais novos e só a última lista de mods.
 
-## 5. `state/shared/events.jsonl` — linha do tempo com cadeia de hashes
+| `kind` | `data` |
+| --- | --- |
+| `hello` | `{game_version, menu}` |
+| `event` | `{name, data}` |
+| `mods.snapshot` | `{game_version, mods: [{name, title, kind, enabled, version, source}], world}` |
+| `task.create` | `{title, body, kind, mod}` |
+| `perf.session` | `{id, file, summary}` |
+| `loadfail` | `{mods: [{name, error}]}` |
+| `crash` | `{culprit, message, file, line}`; o rastro está em `log/crashes.jsonl` |
+| `scan` | `{}` |
+| `import` | `{path}` |
+| `branch.create` | `{upstream, branch, title}` |
+| `branch.merge`, `branch.delete` | `{folder}` |
+| `branch.commit` | `{folder, message}` guarda um ponto |
+| `branch.restore` | `{folder, id}` volta a um ponto |
+| `branch.view` | `{folder, req}`; a resposta sai em `shared/branch-view.json` com o mesmo `req`: `mine`, `theirs` (linhas; a 1ª letra é `#` arquivo, `@` lugar, `+`, `-`, espaço ou `!` aviso) e `log` |
+| `workshop.search` | `{req, text, kind, sort, page}`; a resposta sai em `shared/workshop-search.json` com o mesmo `req`: `total`, `page` e `items`, ou `error` |
+| `folder.open` | `{mod}` abre a pasta do mod no Windows |
+
+`workshop.search` e `folder.open` só valem por 60 s: ninguém quer uma janela abrindo sozinha horas depois. Entre uma volta e outra (2 s), o companheiro olha a caixa a cada 0,25 s, então a resposta sai em cerca de 1 s.
+
+O companheiro anota o `seq` antes de aplicar: se ele cair no meio, o pedido não se repete. Se um pedido do jogador falha, a resposta explica o motivo.
+
+## De fora para o jogo: `game/inbox.json`
 
 ```json
-{"seq":1,"ts":1797984000,"agent":"claude-code","kind":"task.update","summary":"T-0003 → in_progress","ref":"T-0003","prev":"GENESIS","hash":"…64 hex…"}
-{"seq":2,"ts":1797984001,"agent":"codex","kind":"memory.append","summary":"memória de workshop-1: +1 fato","ref":"state/mods/workshop-1/memory.jsonl#M-4","prev":"…hash da linha 1…","hash":"…"}
+{"hb":1798000050,"seq":7,"items":[{"id":7,"ts":1798000045,"kind":"message","agent":"codex","text":"Pronto: …","task":"T-0003"}]}
 ```
 
-`hash = sha256(prev + "\n" + JSON da entrada sem o campo hash, chaves em ordem alfabética)`.
-`ww verify` recalcula a cadeia: linha removida quebra o elo; linha editada muda o hash.
+`hb` é renovado a cada 15 s; acima de 90 s, ou zero, o jogo mostra o companheiro como desligado. `kind`: `message` (IA), `notice` (companheiro), `task`. Com `"mods": true`, a pasta `mods/` mudou e o jogo a relê. Com `"mods": "<pasta>"`, foi aquele mod que mudou por dentro: se estiver em uso, o jogo oferece recarregar.
 
-## 6. Memória e funcionalidades
-
-**Por mod** — `state/mods/<mod>/memory.jsonl`:
+## Organização: `catalog.json`
 
 ```json
-{"id":"M-4","agent":"codex","ts":1797984000,"kind":"howto","text":"…","refs":["modmain.lua:120"],"supersedes":null,"addendum_for":null}
+{"version":1,"rev":3,"updated":1798000000,
+ "mods":{"workshop-1":{"fav":true,"tags":["hud"],"groups":["g1"],"order":0,"note":"","hidden":false}},
+ "groups":{"g1":{"name":"Com amigos","order":1}},"tags":{"hud":{"name":"hud"}},
+ "profiles":{"leve":{"name":"Leve","mods":["workshop-1"],"by":"player","updated":1798000000}}}
 ```
 
-`kind`: `fact` · `decision` · `howto` · `warning` · `structure`.
-A IA dona da entrada corrige com `supersedes`; outra IA usa `addendum_for` (a original
-continua no histórico e a visão marca "adendo de <agente>").
+`profiles`: conjuntos de mods de cliente ligados. `by` diz quem criou (`player` ou o id da IA). `_antes` é o conjunto em uso antes da última troca.
 
-**Por mod** — `state/mods/<mod>/features.jsonl`:
+A chave é o nome da pasta do mod. `rev` cresce a cada gravação; releia antes de gravar.
+
+## Tarefas: `shared/board.json`
 
 ```json
-{"id":"F-2","agent":"codex","ts":1797984000,"kind":"feature","name":"Minimap","summary":"…","detail":"…","refs":["scripts/minimap.lua"],"tags":["interface"],"supersedes":null}
+{"version":1,"seq":3,"updated":0,"tasks":{"T-0003":{"id":"T-0003","title":"…","status":"in_progress","kind":"perf",
+ "source":"in-game","created_by":"player","owner":"codex","mod":"workshop-1","summary":"…","detail":"…","refs":[],"times":1}}}
 ```
 
-`kind`: `feature` · `change` · `fix` · `bug` · `note`.
+- `status`: `planned`, `in_progress`, `blocked`, `done`, `cancelled`.
+- `kind`: `bug`, `crash`, `perf`, `merge`, `feature`, `newmod`, `conflict`, `other`.
+- `times` conta quantas vezes o mesmo erro voltou.
 
-`MEMORY.md` e `MODFEATURES.md` de cada mod são **gerados** a partir desses arquivos.
-`state/shared/MODFEATURES-ALL.md` e `state/shared/DUPLICATES.md` consolidam todos os mods.
+## Linha do tempo: `shared/events.jsonl`
 
-**Por IA** — `state/agents/<id>/`: `agent.json` (ferramenta, primeira vez vista, último
-evento visto), `memory.jsonl`, `journal.jsonl` (o que fez) e `MEMORY.md` (gerado).
+`hash = sha256(prev + "\n" + entrada sem o campo hash, com as chaves em ordem)`. `ww.mjs verify` recalcula tudo e aponta onde alguém alterou ou apagou uma linha.
 
-## 7. Adendos entre IAs — `state/shared/addenda.jsonl`
+## Memória: `mods/<mod>/memory.jsonl` e `features.jsonl`
 
 ```json
-{"seq":3,"ts":1797984000,"from":"claude-code","to":"codex","ref":{"file":"state/mods/workshop-1/MEMORY.md","entry":"M-4"},"text":"Mudei X porque …; detalhes em docs/X.md#secao","ack":false}
+{"id":"M-4","agent":"codex","ts":0,"kind":"howto","text":"…","refs":["modmain.lua:120"],"supersedes":null,"addendum_for":null}
+{"id":"F-2","agent":"codex","ts":0,"kind":"feature","name":"minimapa na tela","summary":"…","refs":[],"tags":["hud"],"supersedes":null}
 ```
 
-O destinatário vê os adendos pendentes em `ww status` e confirma com `ww agent ack`.
+`supersedes` só vale para entrada do mesmo agente; `addendum_for`, para qualquer uma que exista.
 
-## 8. `state/shared/index.json` — índice para quem não lista pastas
+## Índices que o jogo lê
+
+`shared/index.json`: `{updated, ww, game_version, reports[], perf_sessions[], branches[]}`. Cada versão:
 
 ```json
-{"updated":1797984000,"game_version":"768736","ww":"0.1.0",
- "reports":[{"id":"crash-2026-12-22_21-30","kind":"crash","ts":1797984000,"title":"…","summary":"…","file":"state/reports/crash-2026-12-22_21-30.json"}],
- "perf_sessions":[{"id":"2026-12-22_21-30-05_client","ts":1797984000,"fps_avg":58.2,"file":"state/perf/sessions/2026-12-22_21-30-05_client.json"}],
- "branches":[{"mod":"workshop-1","branch":"minha","state":"current|behind|conflicts|ahead","behind":0}]}
+{"folder":"wwb-ws1-minha","upstream":"workshop-1","branch":"minha","title":"…","state":"ready","base_version":"1.0","new_version":"1.1",
+ "upstream_changed":2,"mine_changed":1,"conflicts":[],"files":[]}
 ```
 
-Mantido pelo companion; o jogo só lê.
+`state`: `clean`, `ready` (há atualização para unir), `conflict`, `missing` (a pasta sumiu).
 
-## 9. Sessão de desempenho — `state/perf/sessions/<id>.json`
+`shared/mods-index.json`: `{updated, mods: {<mod>: {title, hooks: {<categoria>: [<alvo>]}}}, duplicates: [{name, mods, reason}]}`. Categorias: `files`, `components`, `classes`, `prefabs`, `recipes`, `stategraphs`, `brains`, `rpc`, `keys`. As que quase sempre dão conflito são `files`, `recipes`, `rpc` e `keys`.
 
-```json
-{"id":"2026-12-22_21-30-05_client","ts":1797984000,"ctx":"client","duration_s":30.1,
- "frame":{"fps_avg":58.2,"fps_1pct_low":31.0,"ms_avg":17.2,"ms_p95":24.5,"ms_max":81.0,"stutters":4,"samples":1800},
- "entities":{"total":4310,"awake":980,"animated":1500,"lights":120,"networked":3900,"near":210,"top":[{"prefab":"evergreen","n":400}]},
- "lua_mem_kb":41200,"lua_mem_delta_kb":120,
- "mods_cpu":[{"mod":"workshop-345692228","ms_per_s":1.4,"calls":900,"spikes":0}],
- "lua_profile":[{"mod":"workshop-345692228","self_pct":3.1,"incl_pct":5.0,"top":[{"src":"../mods/workshop-345692228/scripts/x.lua","pct":2.0}]}],
- "mods":[{"name":"workshop-345692228","kind":"client","enabled":true,"version":"1.0.9"}],
- "world":{"name":"","day":12,"season":"winter","players":1},
- "findings":[{"level":"warn","code":"ENTITIES_AWAKE","text":"980 entidades acordadas (referência: < 1500)"}],
- "game_version":"768736","ww":"0.1.0"}
-```
+## Medição: `perf/sessions/<id>.json`
 
-`lua_profile` só existe em medição profunda. `self_pct` = amostras com a função do topo da
-pilha em arquivo daquele mod; `incl_pct` = amostras com aquele mod em qualquer uma das
-três funções mais externas da pilha.
+`id`, `ts`, `ctx`, `duration_s`, `frame`, `entities`, `budget`, `mods_cpu`, `categories`, `draw`, `server`, `lua_mem_kb`, `lua_mem_growth_kb_per_min`, `lua_profile`, `mods`, `world`, `findings`. O significado de cada um está em `ai/PERFORMANCE-PLAYBOOK.md`.
 
-## 10. Pedidos do jogo — processamento
+## Rodar Lua no jogo: `dev/`
 
-1. O companion lê `state/game/outbox.jsonl` a partir do cursor `state/game/outbox.cursor`.
-2. Para cada linha, aplica o efeito (`task.create` → tarefa; `perf.session` → análise;
-   `loadfail` → tarefa de correção + evento) e anexa um evento.
-3. Escreve respostas/avisos em `inbox.json` e atualiza o cursor.
-
-Uma IA também pode ler a caixa de saída diretamente (é só texto), mas deve deixar o
-cursor para o companion.
+`request.json` `{id, ts, agent, note, code}` → `response.json` `{id, ok, result, error, log, ts}`. Só funciona com `dev_channel` ligado em Ajustes. Pedido com mais de 60 s quando o jogador liga o canal é ignorado.

@@ -1,14 +1,16 @@
--- ww_store: organização feita pelo jogador (state/catalog.json) e leitura do
+-- ww_store: organização feita pelo jogador (catalog.json) e leitura do
 -- estado compartilhado (quadro, índices). Não depende do motor do jogo.
 
 local U = require("ww_util")
+local tr = require("ww_lang").tr
 
 local Store = {}
 Store.__index = Store
 Store.CATALOG = "catalog.json"
+Store.BACKUP = "catalog.bak.json"
 
 function Store.default_catalog()
-    return { version = 1, rev = 0, updated = 0, mods = {}, groups = {}, tags = {} }
+    return { version = 1, rev = 0, updated = 0, mods = {}, groups = {}, tags = {}, profiles = {} }
 end
 
 function Store.default_entry()
@@ -47,20 +49,30 @@ end
 
 function Store:load_catalog()
     local text = self.fs:read(Store.CATALOG)
-    if not text or U.trim(text) == "" then
+    if not text then
         self.cat = Store.default_catalog()
         return true
     end
     local ok, t = pcall(U.json_decode, text)
     if not ok or type(t) ~= "table" then
+        -- o jogo caiu no meio de uma gravação: vale a cópia feita antes dela
         self:fail("catalog.json ilegível: " .. tostring(t))
-        self.cat = Store.default_catalog()
-        return false
+        ok, t = pcall(U.json_decode, self.fs:read(Store.BACKUP) or "")
+        if not ok or type(t) ~= "table" then
+            self.cat = Store.default_catalog()
+            return false
+        end
     end
     U.strip_null(t)
     fix_table(t, "mods", {})
     fix_table(t, "groups", {})
     fix_table(t, "tags", {})
+    fix_table(t, "profiles", {})
+    for id, p in pairs(t.profiles) do
+        if type(p) ~= "table" or type(p.name) ~= "string" or type(p.mods) ~= "table" then
+            t.profiles[id] = nil
+        end
+    end
     t.version = t.version or 1
     t.rev = t.rev or 0
     t.updated = t.updated or 0
@@ -93,7 +105,9 @@ end
 function Store:save_catalog()
     self.cat.rev = (self.cat.rev or 0) + 1
     self.cat.updated = os.time()
-    local ok, err = self.fs:write(Store.CATALOG, U.json_encode(self.cat))
+    local text = U.json_encode(self.cat)
+    self.fs:write(Store.BACKUP, text)
+    local ok, err = self.fs:write(Store.CATALOG, text)
     if not ok then
         self.cat.rev = self.cat.rev - 1
         self:fail("não gravei catalog.json: " .. tostring(err))
@@ -145,7 +159,9 @@ function Store:toggle_in(name, field, value)
     return ok, r, true
 end
 
--- move um mod para cima (-1) ou para baixo (+1) dentro da ordem atual
+-- move um mod uma posição para cima (-1) ou para baixo (+1) na lista vista.
+-- Renumera a lista inteira: com todos em 0 (o começo), trocar só dois números
+-- jogaria o mod para uma das pontas.
 function Store:move(name, sorted_names, dir)
     local pos
     for i, n in ipairs(sorted_names) do
@@ -156,14 +172,17 @@ function Store:move(name, sorted_names, dir)
     if not pos then
         return false, "mod fora da lista"
     end
-    local other = sorted_names[pos + dir]
-    if not other then
+    if sorted_names[pos + dir] == nil then
         return true, self.cat.rev
     end
-    local a, b = self:entry(name, true), self:entry(other, true)
-    a.order, b.order = b.order, a.order
-    if a.order == b.order then
-        a.order = dir < 0 and (a.order or 0) - 1 or (a.order or 0) + 1
+    local names = U.copy(sorted_names)
+    names[pos], names[pos + dir] = names[pos + dir], names[pos]
+    return self:set_order(names)
+end
+
+function Store:set_order(names)
+    for i, n in ipairs(names) do
+        self:entry(n, true).order = i
     end
     return self:save_catalog()
 end
@@ -175,7 +194,7 @@ end
 function Store:group_add(name)
     name = U.trim(name)
     if name == "" then
-        return nil, "nome vazio"
+        return nil, tr("escreva um nome")
     end
     local base, id, n = U.slug(name), nil, 2
     id = base
@@ -190,7 +209,7 @@ function Store:group_add(name)
     self.cat.groups[id] = { name = name, order = order }
     local ok = self:save_catalog()
     if not ok then
-        return nil, "não gravei"
+        return nil, tr("o jogo não deixou gravar")
     end
     return id
 end
@@ -222,6 +241,56 @@ end
 function Store:groups_sorted()
     return U.sort(U.to_array(self.cat.groups, "id"), function(a, b)
         return (a.value.order or 0) < (b.value.order or 0)
+    end)
+end
+
+------------------------------------------------------------------
+-- perfis: conjuntos de mods de cliente ligados
+------------------------------------------------------------------
+
+Store.PREVIOUS = "_antes"
+
+function Store:profile_named(name)
+    for id, p in pairs(self.cat.profiles) do
+        if U.lower(p.name) == U.lower(U.trim(name)) then
+            return id
+        end
+    end
+end
+
+-- sem id, cria um novo
+function Store:profile_save(name, mods, id)
+    name = U.trim(name)
+    if name == "" then
+        return nil, tr("escreva um nome")
+    end
+    if id == nil then
+        local base, n = U.slug(name), 2
+        id = base
+        while self.cat.profiles[id] do
+            id = base .. "_" .. n
+            n = n + 1
+        end
+    end
+    self.cat.profiles[id] = { name = name, mods = mods, by = "player", updated = os.time() }
+    if not self:save_catalog() then
+        return nil, tr("o jogo não deixou gravar")
+    end
+    return id
+end
+
+function Store:profile_delete(id)
+    self.cat.profiles[id] = nil
+    return self:save_catalog()
+end
+
+-- por nome; o conjunto anterior fica no fim
+function Store:profiles_sorted()
+    return U.sort(U.to_array(self.cat.profiles, "id"), function(a, b)
+        if (a.id == Store.PREVIOUS) ~= (b.id == Store.PREVIOUS) then
+            return b.id == Store.PREVIOUS
+        end
+        return U.lower(a.value.name) < U.lower(b.value.name)
     end)
 end
 

@@ -1,270 +1,191 @@
 #!/usr/bin/env node
-// ww.mjs — CLI do companheiro do Workshop Weaver. Sem dependências externas.
-//
-//   node workspace/ww.mjs serve [--once] [--interval=2000]   daemon local
-//   node workspace/ww.mjs status                             visão geral
-//   node workspace/ww.mjs verify                             confere a cadeia de eventos
-//   node workspace/ww.mjs board [list|create|set|note]       quadro de tarefas
-//   node workspace/ww.mjs catalog <mod> [campos]             catálogo do jogador
-//   node workspace/ww.mjs memory <mod> [add|list]            memória de um mod
-//   node workspace/ww.mjs features <mod> [add|list]          funcionalidades de um mod
-//   node workspace/ww.mjs dev on|off                         canal de desenvolvimento
-//
-// Os mesmos recursos existem como ferramentas MCP em workspace/mcp-server.mjs.
+// ww.mjs — o Workshop Weaver no terminal. Sem dependências.
+// `node workspace/ww.mjs` mostra os comandos.
 
+import path from "node:path";
 import * as S from "./lib/store.mjs";
-import fs from "node:fs";
-import { serve, processOutbox } from "./lib/bridge.mjs";
+import { serveOnce, startLoop, daemonReady } from "./lib/bridge.mjs";
+import { TOOLS, callTool } from "./lib/tools.mjs";
+import { tr, codes, checkLang, writeLang } from "./lib/lang.mjs";
+
+const HELP = `Workshop Weaver ${S.WW_VERSION}
+
+  serve [--once]                       cuida dos pedidos do jogo (deixe aberto)
+  status                               visão geral
+  setup install|uninstall|check        liga e desliga a integração com as IAs
+
+  board                                tarefas abertas
+  board new "<título>" [--mod=]        abre uma tarefa
+  board set <id> --status=done [--summary="…"]
+  board note <id> "<texto>"
+
+  scan [--force]                       lê os mods e acha conflitos e repetidos
+  show <mod>                           estrutura e memória de um mod
+  check <mod>                          erros comuns que derrubam o jogo
+  new "<nome>" [--type=client|server]  cria um mod que já abre
+  import "<pasta ou zip>"              traz um mod de fora do Workshop
+  tex <imagem.png>                     PNG para .tex + .xml
+
+  branch                               suas versões de mods
+  branch new <mod> [nome]              cria uma versão editável
+  branch diff|log|merge|resolve <versão>
+  branch save <versão> "<mensagem>"    ponto de retorno
+  branch restore <versão> <ponto>
+  branch delete <versão>               vai para state/trash
+
+  workshop "<busca>" [--kind=client]   procura no Steam Workshop
+  log                                  erros do jogo, por mod
+  exec "<lua>"                         roda no jogo aberto (ligue em Ajustes)
+  verify                               confere a linha do tempo
+
+  agents [--check]                     regera os arquivos de cada ferramenta de IA
+  lang [código]                        o que falta traduzir; com código, cria ou arruma o arquivo
+  tools                                ferramentas para IAs
+  call <ferramenta> '<json>'           chama uma delas sem MCP
+
+Uma IA se identifica com --agent=<id> ou a variável WW_AGENT.`;
 
 const argv = process.argv.slice(2);
-const cmd = argv[0] || "status";
-const rest = argv.slice(1);
-
-function argValue(flag) {
-    for (const a of rest) {
-        if (a.startsWith(flag + "=")) return a.slice(flag.length + 1);
-    }
-    return null;
+const flags = {}, words = [];
+for (const a of argv) {
+    const m = /^--([\w-]+)(?:=([\s\S]*))?$/.exec(a);
+    if (m) flags[m[1]] = m[2] ?? true; else words.push(a);
 }
+const [cmd = "help", ...rest] = words;
+const agent = flags.agent || process.env.WW_AGENT || "user";
 
-function usage() {
-    console.log(`ww — companheiro do Workshop Weaver v${S.WW_VERSION}
-
-  serve [--once] [--interval=ms]   daemon: processa a caixa do jogo, mantém hb e índice
-  status                           visão geral do estado
-  verify                           recalcula a cadeia de eventos
-  board                            lista tarefas
-  board create "<título>" [--kind=perf] [--mod=workshop-1] [--agent=<id>]
-  board set <id> --status=in_progress [--owner=<agente>] [--summary="..."]
-  board note <id> "<texto>" --agent=<id>
-  catalog <mod> [--tags=a,b] [--note="..."] [--fav] [--hidden]
-  memory <mod> add "<texto>" --agent=<id> [--kind=fact] [--refs=arq.lua:10]
-  memory <mod> list
-  features <mod> add "<nome>" --agent=<id> [--summary="..."] [--kind=feature]
-  features <mod> list
-  dev on|off`);
+async function call(name, args = {}) {
+    const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
+    const t = TOOLS.find((x) => x.name === name);
+    return callTool(name, t?.writes ? { ...clean, agent } : clean, { human: agent === "user" });
 }
+const show = (v) => console.log(typeof v === "string" ? v : JSON.stringify(v, null, 2));
+const need = (v, usage) => { if (!v) throw new Error("uso: ww " + usage); return v; };
+// pasta do mod, id do Workshop ou "workshop-id"
+const mod = (v) => (/^\d+$/.test(v ?? "") ? "workshop-" + v : v);
 
-const STATUS_LABEL = {
-    planned: "planejada", in_progress: "em andamento", blocked: "bloqueada",
-    done: "concluída", cancelled: "cancelada",
+const LABEL = { planned: "a fazer", in_progress: "em andamento", blocked: "bloqueada", done: "pronta", cancelled: "cancelada" };
+const line = (t) => `  ${t.id}  ${LABEL[t.status]}  ${t.title}${t.mod ? `  (${t.mod})` : ""}${t.owner ? `  ${t.owner}` : ""}`;
+
+const COMMANDS = {
+    help: () => console.log(HELP),
+
+    async serve() {
+        if (flags.once) {
+            const r = await serveOnce();
+            console.log(r.busy ? tr("O companheiro já está rodando.") : tr("Mensagens do jogo: {1}", r.processed));
+            return;
+        }
+        console.log(`Workshop Weaver ${S.WW_VERSION}. ${tr("Deixe esta janela aberta enquanto joga; Ctrl+C encerra.")}`);
+        if (daemonReady()) console.log(tr("O companheiro já está rodando."));
+        const loop = startLoop({ interval: Number(flags.interval) || 2000, log: (t) => console.log(`${new Date().toTimeString().slice(0, 8)}  ${t}`) });
+        for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () => { loop.stop(); process.exit(0); });
+    },
+
+    lang() {
+        const code = rest[0];
+        if (code) writeLang(need(/^[a-z]{2,3}$/.test(code) && code, "lang <código de 2 ou 3 letras>"));
+        for (const c of code ? [code] : codes()) {
+            const r = checkLang(c);
+            console.log(`${c}: ${r.total - r.missing.length} de ${r.total}${r.broken.length ? `, ${r.broken.length} com {n} trocado` : ""}${r.extra.length ? `, ${r.extra.length} sobrando` : ""}`);
+            if (code) for (const k of [...r.missing, ...r.broken]) console.log("  " + k.replaceAll("\n", " ").slice(0, 110));
+        }
+    },
+
+    async status() {
+        const s = await call("ww_status");
+        console.log(`Workshop Weaver ${s.weaver}. Companheiro ${s.companion}.`);
+        console.log(s.game ? `Jogo visto há ${s.game.seen_min_ago} min: ${s.game.mods} mods, ${s.game.enabled} ligados.` : "O jogo ainda não mandou nada.");
+        console.log(`Tarefas: ${s.tasks.planned} a fazer, ${s.tasks.in_progress} em andamento, ${s.tasks.done} prontas.`);
+        s.open.forEach((t) => console.log(line(t)));
+        s.branches.filter((b) => b.state !== "clean").forEach((b) => console.log(`  versão ${b.folder}: ${b.state}`));
+        if (!s.events_ok) console.log("A linha do tempo foi alterada por fora: rode ww verify.");
+    },
+
+    verify() {
+        const r = S.verifyChain();
+        console.log(r.ok ? `linha do tempo íntegra: ${r.total} eventos` : `linha do tempo alterada em ${r.breaks.length} ponto(s):`);
+        r.breaks.forEach((b) => console.log(`  evento ${b.seq}: ${b.reason}`));
+        if (!r.ok) process.exitCode = 1;
+    },
+
+    async board() {
+        const [sub = "list", id, text] = rest;
+        if (sub === "new") return show(await call("ww_board_create", { title: need(id, 'board new "<título>"'), kind: flags.kind, mod: mod(flags.mod), body: flags.body }));
+        if (sub === "set") return show(await call("ww_board_update", { id: need(id, "board set <id> --status="), status: flags.status, summary: flags.summary }));
+        if (sub === "note") return show(await call("ww_board_note", { id: need(id, 'board note <id> "<texto>"'), text: need(text, 'board note <id> "<texto>"') }));
+        const r = await call("ww_board_list", { status: flags.status });
+        console.log(r.total ? r.tasks.map(line).join("\n") + (r.more ? `\n  (${r.more})` : "") : "Nenhuma tarefa aberta.");
+    },
+
+    async scan() {
+        const r = scan(await call("ww_mods_scan", { force: flags.force === true }));
+        console.log(r);
+    },
+    async show() {
+        const s = await call("ww_mod_structure", { mod: need(mod(rest[0]), "show <mod>") });
+        console.log(S.readText(path.join("mods", S.safeKey(s.mod), "STRUCTURE.md")) + "\n" + S.readText(path.join("mods", S.safeKey(s.mod), "MEMORY.md")));
+    },
+    async check() {
+        const r = await call("ww_mod_check", { mod: need(mod(rest[0]), "check <mod>") });
+        r.problems.forEach((p) => console.log(`  ${p.level === "bad" ? "ERRO " : "aviso"} ${p.where}  ${p.text}`));
+        console.log(r.ok ? "Nada que derrube o jogo entre os erros conhecidos." : "Corrija os erros acima antes de ligar.");
+        if (!r.ok) process.exitCode = 1;
+    },
+    async new() { show(await call("ww_mod_create", { name: need(rest[0], 'new "<nome>"'), type: flags.type, author: flags.author, description: flags.description })); },
+    async import() { show(await call("ww_mod_import", { path: path.resolve(need(rest[0], 'import "<pasta ou zip>"')) })); },
+    async tex() { show((await import("./lib/ktex.mjs")).pngToTex(path.resolve(need(rest[0], "tex <imagem.png>")))); },
+
+    async branch() {
+        const [sub = "list", folder, text] = rest;
+        const f = () => need(folder, `branch ${sub} <versão>`);
+        const by = {
+            list: ["ww_branches"], new: ["ww_branch_create", () => ({ mod: mod(f()), branch: text })],
+            diff: ["ww_branch_diff", () => ({ folder: f() })], log: ["ww_branch_log", () => ({ folder: f() })],
+            merge: ["ww_branch_merge", () => ({ folder: f() })], resolve: ["ww_branch_resolve", () => ({ folder: f() })],
+            save: ["ww_branch_commit", () => ({ folder: f(), message: need(text, 'branch save <versão> "<mensagem>"') })],
+            restore: ["ww_branch_restore", () => ({ folder: f(), id: need(text, "branch restore <versão> <ponto>") })],
+        }[sub];
+        // apagar é decisão do jogador: existe aqui e no jogo, não como ferramenta de IA
+        if (sub === "delete") return show(await (await import("./lib/branches.mjs")).branchDelete(f(), agent));
+        if (!by) throw new Error(`branch ${sub} não existe`);
+        const r = await call(by[0], by[1]?.() ?? {});
+        if (sub !== "list") return show(r);
+        console.log(r.length ? r.map((b) => `  ${b.folder}  ${b.state}  ${b.title} [${b.branch}]  você mudou ${b.mine_changed}, o original ${b.upstream_changed}`).join("\n") : "Nenhuma versão sua ainda.");
+    },
+
+    async workshop() {
+        const r = await call("ww_workshop_search", { text: rest[0] ?? "", kind: flags.kind, sort: flags.sort, page: flags.page ? Number(flags.page) : undefined });
+        console.log(`${r.total} mods`);
+        r.items.forEach((m) => console.log(`  ${m.mod}  ${m.title}  (${m.kind ?? "?"}, ${m.subscriptions} inscritos, ${m.updated})${m.installed ? "  instalado" : ""}`));
+    },
+    async log() {
+        const r = await call("ww_game_errors", { max: 30 });
+        if (r.log.error) return console.log(r.log.error);
+        console.log(`${r.log.kinds} erro(s) diferente(s) no log de ${r.log.written}${r.log.hidden ? `; ${r.log.hidden} de mods que não leio` : ""}`);
+        r.log.errors.forEach((e) => console.log(`  ${e.times}x  ${e.mod ?? "jogo"}  ${e.message}`));
+    },
+    async exec() { show(await call("ww_game_exec", { code: need(rest[0], 'exec "<lua>"') })); },
+
+    tools() { TOOLS.forEach((t) => console.log(`${t.name}(${Object.keys(t.inputSchema.properties).map((k) => t.inputSchema.required.includes(k) ? k : k + "?").join(", ")})\n    ${t.description}`)); },
+    async call() {
+        const args = rest[1] ? JSON.parse(rest[1]) : {};
+        show(await callTool(need(rest[0], "call <ferramenta> '<json>'"), TOOLS.find((t) => t.name === rest[0])?.writes ? { agent, ...args } : args, { human: agent === "user" }));
+    },
+    async agents() {
+        const changed = (await import("./lib/adapters.mjs")).syncProject({ check: flags.check === true });
+        console.log(changed.length ? `${flags.check ? "fora de dia" : "gerados"}:\n  ${changed.join("\n  ")}` : "tudo em dia");
+        if (flags.check && changed.length) process.exitCode = 1;
+    },
+    async setup() { process.exitCode = await (await import("./setup.mjs")).main(rest[0], flags); },
 };
 
-function printBoard() {
-    const board = S.readBoard();
-    const tasks = S.tasksArray(board);
-    const c = S.taskCounts(board);
-    console.log(`Quadro: ${c.total} tarefa(s) — planejadas ${c.planned}, em andamento ${c.in_progress}, bloqueadas ${c.blocked}, concluídas ${c.done}`);
-    for (const t of tasks) {
-        const owner = t.owner ? ` · ${t.owner}` : "";
-        const mod = t.mod ? ` · ${t.mod}` : "";
-        console.log(`  ${t.id}  [${STATUS_LABEL[t.status] ?? t.status}] ${t.title}${owner}${mod} (atualizada há ${S.now() - t.updated}s)`);
-    }
-    if (tasks.length === 0) console.log("  (sem tarefas)");
-}
+const scan = (r) => `${r.mods} mods lidos, ${r.duplicates} grupos parecidos${r.failed ? `, ${r.failed} não deu para ler` : ""}. Índice: ${r.index}`;
 
-switch (cmd) {
-    case "serve": {
-        const once = rest.includes("--once");
-        const interval = Number(argValue("--interval")) || 2000;
-        await serve({ once, interval, log: console.log });
-        if (once) {
-            console.log(`[ww] ciclo único concluído (v${S.WW_VERSION}, state: ${S.STATE})`);
-        }
-        break;
-    }
-
-    case "process": {
-        const { processed, applied } = processOutbox();
-        console.log(`caixa de saída: ${processed} lida(s), ${applied} aplicada(s)`);
-        break;
-    }
-
-    case "status": {
-        const board = S.readBoard();
-        const c = S.taskCounts(board);
-        const inbox = S.readInbox();
-        const age = S.now() - (inbox.hb || 0);
-        const chain = S.verifyChain();
-        const events = S.tailEvents(5);
-        console.log(`Workshop Weaver v${S.WW_VERSION}`);
-        console.log(`state:  ${S.STATE}`);
-        console.log(`quadro: ${c.total} tarefa(s) (planejadas ${c.planned}, em andamento ${c.in_progress}, concluídas ${c.done})`);
-        console.log(`jogo:   caixa de entrada ${inbox.items.length} item(ns), heartbeat ${age}s atrás ${age <= 90 ? "(ativo)" : "(INATIVO)"}`);
-        console.log(`eventos: ${chain.total} na cadeia — ${chain.ok ? "íntegra" : "QUEBRADA: " + chain.breaks.length + " ponto(s)"}`);
-        for (const e of events) {
-            console.log(`  #${e.seq} [${e.agent}] ${e.kind}: ${e.summary}`);
-        }
-        const snapshot = S.readJson("shared/last-snapshot.json", null);
-        if (snapshot) {
-            console.log(`última foto do jogo: ${snapshot.mods?.length ?? 0} mods (ctx ${snapshot.ctx}, ${S.now() - snapshot.ts}s atrás)`);
-        }
-        break;
-    }
-
-    case "verify": {
-        const r = S.verifyChain();
-        if (r.ok) {
-            console.log(`cadeia íntegra: ${r.total} eventos`);
-        } else {
-            console.log(`cadeia QUEBRADA (${r.total} eventos):`);
-            for (const b of r.breaks) console.log(`  seq ${b.seq}: ${b.reason}`);
-            process.exitCode = 1;
-        }
-        break;
-    }
-
-    case "board": {
-        const sub = rest[0] || "list";
-        if (sub === "list") {
-            printBoard();
-        } else if (sub === "create") {
-            const title = rest[1] || "";
-            if (!title) {
-                console.log("uso: board create \"<título>\" [--kind=perf] [--mod=...] [--agent=<id>]");
-                break;
-            }
-            const agent = argValue("--agent") || "user";
-            const t = S.taskCreate({
-                title,
-                kind: argValue("--kind") || "other",
-                mod: argValue("--mod"),
-                source: "user",
-                created_by: agent,
-            });
-            console.log(`criada ${t.id}: ${t.title}`);
-        } else if (sub === "set") {
-            const id = rest[1];
-            if (!id) {
-                console.log("uso: board set <id> --status=in_progress [--owner=...] [--summary=\"...\"]");
-                break;
-            }
-            const patch = {};
-            const status = argValue("--status");
-            if (status) patch.status = status;
-            const owner = argValue("--owner");
-            if (owner) patch.owner = owner;
-            const summary = argValue("--summary");
-            if (summary) patch.summary = summary;
-            const t = S.taskUpdate(id, patch, argValue("--agent") || "user");
-            console.log(t ? `${id} atualizada → ${t.status}` : `${id} não existe`);
-        } else if (sub === "note") {
-            const id = rest[1];
-            const text = rest[2] || "";
-            if (!id || !text) {
-                console.log("uso: board note <id> \"<texto>\" --agent=<id>");
-                break;
-            }
-            S.taskNote(id, argValue("--agent") || "user", text);
-            console.log(`nota acrescentada em ${id}`);
-        } else {
-            usage();
-        }
-        break;
-    }
-
-    case "catalog": {
-        const mod = rest[0];
-        if (!mod) {
-            const cat = S.catalogRead();
-            const entries = Object.entries(cat.mods);
-            console.log(`catálogo: rev ${cat.rev}, ${entries.length} mod(s) organizado(s)`);
-            for (const [name, e] of entries) {
-                console.log(`  ${name}${e.fav ? " ★" : ""}${e.hidden ? " (oculto)" : ""} etiquetas=[${e.tags}] grupos=[${e.groups}]`);
-            }
-            break;
-        }
-        const patch = {};
-        const tags = argValue("--tags");
-        if (tags) patch.tags = tags.split(",");
-        const note = argValue("--note");
-        if (note) patch.note = note;
-        if (rest.includes("--fav")) patch.fav = true;
-        if (rest.includes("--hidden")) patch.hidden = true;
-        const e = S.catalogUpdate(mod, patch);
-        console.log(`${mod}: fav=${e.fav} tags=[${e.tags}] note="${e.note}"`);
-        break;
-    }
-
-    case "memory": {
-        const mod = rest[0];
-        const sub = rest[1] || "list";
-        if (!mod) {
-            console.log("uso: memory <mod> add|list");
-            break;
-        }
-        if (sub === "add") {
-            const text = rest[2] || "";
-            const agent = argValue("--agent");
-            if (!text || !agent) {
-                console.log("uso: memory <mod> add \"<texto>\" --agent=<id> [--kind=fact|decision|howto|warning|structure] [--refs=arq.lua:10]");
-                break;
-            }
-            const item = S.modMemoryAppend(mod, {
-                agent,
-                kind: argValue("--kind") || "fact",
-                text,
-                refs: (argValue("--refs") || "").split(",").filter(Boolean),
-                supersedes: argValue("--supersedes"),
-                addendum_for: argValue("--addendum-for"),
-            });
-            console.log(`${item.id} registrada por ${agent} (visões regeradas)`);
-        } else {
-            const mem = S.modMemoryList(mod);
-            console.log(`${mod}: ${mem.length} entrada(s) de memória`);
-            for (const m of mem) {
-                console.log(`  ${m.id} [${m.kind}] ${m.text} (${m.agent})`);
-            }
-        }
-        break;
-    }
-
-    case "features": {
-        const mod = rest[0];
-        const sub = rest[1] || "list";
-        if (!mod) {
-            console.log("uso: features <mod> add|list");
-            break;
-        }
-        if (sub === "add") {
-            const name = rest[2] || "";
-            const agent = argValue("--agent");
-            if (!name || !agent) {
-                console.log("uso: features <mod> add \"<nome>\" --agent=<id> [--summary=\"...\"] [--kind=feature|change|fix|bug|note]");
-                break;
-            }
-            const item = S.modFeatureAppend(mod, {
-                agent,
-                kind: argValue("--kind") || "feature",
-                name,
-                summary: argValue("--summary") || "",
-                refs: (argValue("--refs") || "").split(",").filter(Boolean),
-            });
-            console.log(`${item.id} registrada (consolidação regerada)`);
-        } else {
-            const feats = S.modFeatureList(mod);
-            console.log(`${mod}: ${feats.length} funcionalidade(s)`);
-            for (const f of feats) {
-                console.log(`  ${f.id} [${f.kind}] ${f.name} — ${f.summary}`);
-            }
-        }
-        break;
-    }
-
-    case "dev": {
-        const p = S.statePath("dev", "ENABLE");
-        if (rest[0] === "on") {
-            S.writeText("dev/ENABLE", String(S.now()));
-            console.log("canal de desenvolvimento LIGADO (state/dev/ENABLE) — o jogo passará a executar state/dev/exec.lua");
-        } else if (rest[0] === "off") {
-            try { fs.unlinkSync(p); } catch { /* já ausente */ }
-            console.log("canal de desenvolvimento desligado");
-        } else {
-            console.log("uso: dev on|off");
-        }
-        break;
-    }
-
-    default:
-        usage();
+try {
+    if (!COMMANDS[cmd]) throw new Error(`comando desconhecido: ${cmd}\n\n${HELP}`);
+    await COMMANDS[cmd]();
+} catch (err) {
+    console.error(String(err?.message ?? err));
+    process.exitCode = 1;
 }

@@ -1,46 +1,37 @@
-# Roadmap e estado do trabalho
+# Situação do projeto
 
-Este é o **ponto de retomada** do projeto. Quem continuar o trabalho (pessoa ou IA) deve
-ler este arquivo primeiro, depois `docs/ARCHITECTURE.md` e `AGENTS.md`.
-"Próximo passo" é sempre o item marcado como **em andamento**.
+Atualizado em 2026-12-30, versão 0.3.0. Quem continuar deve atualizar este arquivo.
 
-Última atualização: 2026-12-22.
+## Pronto e testado fora do jogo
 
-## Estado atual
+- Gerenciar mods: ligar, desligar, configurar, dependências, etiquetas, grupos (ligar e desligar inteiros), perfis com volta ao anterior, favoritos, ordem, busca; cliente e servidor separados.
+- Workshop: buscar, instalar, atualizar, atualizar sozinho (opcional).
+- Versões editadas de mods com união de atualizações, mudanças linha a linha e pontos de retorno, tudo pela tela.
+- Interface nos 11 idiomas do jogo, seguindo o dele; inglês para os demais.
+- Setas e controle alcançam tudo o que o mouse alcança.
+- Desempenho: por fase, por mod, por tipo de objeto, teste de desenho, comparação.
+- Quedas: registro, culpado provável, desligar só ele; conflitos e mods repetidos.
+- IA: 38 ferramentas por MCP ou terminal, tarefas, memória compartilhada, avisos na tela do jogo, execução de Lua autorizada pelo jogador.
+- Criar, importar e conferir mods; PNG para `.tex`.
+- Instalador que desfaz só o que fez.
+- Reconectar e aplicar: trocar mods no meio da partida. Provado no jogo em 30/12/2026, num servidor de teste com senha e num servidor de verdade, na superfície e nas cavernas.
+- Cópia para a Oficina da Steam, com página em 12 idiomas (`oficina/`). Ainda não publicada.
 
-| Parte | Situação | Onde |
-| --- | --- | --- |
-| P0 — Pesquisa e notas | concluída | `docs/RESEARCH-NOTES.md` |
-| P1 — Arquitetura e contratos | concluída | `docs/ARCHITECTURE.md`, `docs/BRIDGE-PROTOCOL.md` |
-| P2 — Núcleo Lua puro (testável fora do jogo) | concluída (56 testes verdes em Lua 5.1 e LuaJIT) | `scripts/ww_*.lua`, `tests/lua/` |
-| P3 — Lado do jogo (motor + interface) | concluída (código; interface sem teste visual) | `modinfo.lua`, `modmain.lua`, `scripts/ww_env.lua`, `ww_game.lua`, `ww_ui.lua`, `ww_screen.lua` |
-| P4 — Companion (CLI + daemon + MCP) | concluída (32 + 17 verificações em Node) | `workspace/ww.mjs`, `workspace/lib/`, `workspace/mcp-server.mjs` |
-| P5 — Instruções e adaptadores de IA | concluída | `ai/`, `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `docs/AI-SETUP.md` |
-| P6 — Instalador e desinstalador | concluída (modo `check` exercitado; `install` mexe em config global e espera o usuário rodar) | `install-uninstall.bat` |
-| P7 — Testes e verificação | contínua (70 Lua + 32 Node + 17 MCP verdes; falta teste visual no jogo) | `tests/`, `docs/TESTING.md` |
+## Falta verificar no jogo de verdade
 
-Cada parte é commitada e enviada assim que fica coerente. A tabela acima é a fonte da
-verdade sobre o que existe: o que não está marcado como concluída **não existe ainda**.
+Já visto no cliente (23/12/2026): carrega com outros 46 mods, a tela de Mods abre, mede dentro de um mundo e grava. Gravar, ler e medir também estão provados no motor (`tests/motor`). Falta olhar, com a lista de `docs/TESTING.md`:
 
-## Ordem de trabalho
+- cada página, por alguém;
+- navegação com um controle de verdade;
+- inscrição e download pelo Steam;
+- o jogo reconhecer uma versão recém-criada sem reabrir;
+- custo da medição em mundo grande;
+- a conta de tempo por mod quando um embrulha o outro.
 
-1. **P1** — `docs/ARCHITECTURE.md` (visão geral) e `docs/BRIDGE-PROTOCOL.md` (contratos de arquivos).
-2. **P2** — módulos Lua sem dependência do motor: `ww_util`, `ww_store`, `ww_bridge`, `ww_mods`,
-   `ww_perf`; testes rodando em Lua 5.1 fora do jogo.
-3. **P3** — `modinfo.lua`, `modmain.lua` e os módulos ligados ao motor (`ww_env`, `ww_game`,
-   `ww_ui`, `ww_screen`).
-4. **P4** — `workspace/`: CLI `ww`, processamento da ponte, servidor MCP `dst_mod_bridge`.
-5. **P5** — documentos canônicos em `ai/` e arquivos gerados para cada ferramenta de IA.
-6. ~~**P6** — `install-uninstall.bat`~~ concluída.
-7. Teste visual da interface no cliente e ajustes (ver `docs/TESTING.md`).
+## Ecossistema
 
-## O que está verificado de verdade
+Os mods feitos com o Weaver conversam entre si: `docs/ECOSYSTEM.md` tem a porta, os serviços e os próximos passos. O primeiro é `mods/weaver_missoes` (fora deste repositório), no lugar do DST Memorandum.
 
-- Os 5 módulos do núcleo + `ww_env`/`ww_game` passam em 70 testes automatizados nas
-  duas máquinas Lua usadas pelo jogo (`py tests/lua/run.py`, ver `docs/TESTING.md`).
-- `modinfo.lua` compila e executa num ambiente limpo; os arquivos só-de-jogo compilam.
-- Pesquisa verificada em código do jogo: ver `docs/RESEARCH-NOTES.md`.
+## Ideias para depois
 
-## O que não foi verificado
-
-- Tudo o que for construído, até que apareça em "verificado" aqui e em `docs/TESTING.md`.
+- Mostrar no jogo as notas de atualização que o autor escreve no Workshop.

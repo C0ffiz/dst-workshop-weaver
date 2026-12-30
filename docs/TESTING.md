@@ -1,61 +1,50 @@
-# O que está testado — e como testar
+# Testes
 
-Última atualização: 2026-12-22. Mantenha este documento honesto: aqui separa-se
-**o que roda de verdade** de **o que só está escrito**.
-
-## Automatizado (roda fora do jogo)
-
-```bash
-py tests/lua/run.py            # 70 testes nas duas máquinas Lua do jogo
-node tests/node/smoke.mjs      # 32 verificações do ciclo completo do companheiro
-node tests/node/mcp-smoke.mjs  # 17 verificações do servidor MCP (protocolo real)
+```powershell
+python tests/lua/run.py          # regras em Lua, em Lua 5.1 e LuaJIT
+python tests/game/run.py         # o mod inteiro contra os scripts reais do jogo
+node tests/node/companion.mjs    # pedidos do jogo, memória, tarefas, vários processos
+node tests/node/branches.mjs     # versões: unir, disputar, voltar, apagar
+node tests/node/mods.mjs         # análise, criação, importação, imagens, Workshop, log
+node tests/node/mcp-smoke.mjs    # servidor MCP por stdio
+node tests/node/setup.mjs        # instalador, numa pasta de usuário falsa
+node tests/motor/run.mjs         # o mod no motor de verdade, sem tela
 ```
 
-- Testes Lua precisam do `lupa` (`py -m pip install --target <pasta> lupa` e `set WW_LUPA_DIR=<pasta>`);
-  testes Node usam só biblioteca padrão e rodam em `state` temporário.
-- Cobertura por módulo:
-  - `ww_util` — JSON próprio (`{}` × `[]`, ordem estável, UTF-8 intacto inclusive
-    chinês/coreano, escapes por byte), arquivos (gravação quase atômica, criação de
-    pastas, leitura de cauda de `.jsonl`), texto (UTF-8, fold de acentos), `safe`.
-  - `ww_store` — `catalog.json` (gravar/reler/sync entre pontas, corrompido não derruba),
-    grupos, etiquetas, ordenação manual, leitura do quadro.
-  - `ww_bridge` — caixa de saída/entrada, mensagens não lidas, marcação de visto,
-    heartbeat do companheiro, sessões de desempenho e relatórios em disco.
-  - `ww_mods` — origem/tipo/estilo, situação, busca sem acento, filtro, ordenação,
-    pontos de alteração em comum (conflitos).
-  - `ww_perf` — janela ao vivo, sessão (fps, 1% low, p95, engasgos), censo, tendência
-    de memória, avaliação normal/atenção/anormal, formato, diff A/B, callbacks por mod.
-  - `ww_env`/`ww_game` — com objetos falsos do motor: entradas de mods, mundos,
-    ligar/desligar (cliente e por mundo), workshop, censo de entidades, sessão de
-    medição com atribuição por origem do arquivo.
-  - Arquivos só-de-jogo — `modinfo.lua` (compilado **e** executado num ambiente limpo),
-    `ww_ui.lua`, `ww_screen.lua`, `modmain.lua` (compilados).
+Os testes em Lua precisam do `lupa` (`python -m pip install lupa`, ou `--target <pasta>` e `WW_LUPA_DIR=<pasta>`). Os de Node não precisam de nada além do Node e do git. Todos usam pastas temporárias (o do motor também): não tocam em `state/`, nos seus mods nem nas suas ferramentas de IA.
 
-## Não testado ainda (verdade sobre o estado)
+## A bancada (`tests/game`)
 
-- **Interface no jogo**: a tela e o painel nunca rodaram num cliente real. Os nomes
-  de API foram conferidos no código do jogo e nos padrões do `claude_bridge` (que roda
-  nesta versão), mas layout, foco e controles só com teste visual.
-- **`TheSim:QueryServer` para domínios fora da Klei** — o transporte HTTP do
-  companheiro depende disso (opcional; o transporte por arquivos é o principal).
-- **Companheiro (`workspace/`)** — concluído e verificado por fumaça: ciclo completo
-  da caixa de saída ao quadro/caixa de entrada, cadeia de eventos, idempotência do
-  cursor, memória com substituição/adendo, duplicatas, índice, CLI de ponta a ponta
-  e o servidor MCP falando JSON-RPC real. Não foi conectado a uma ferramenta de IA
-  de verdade nem ao jogo rodando (a caixa de saída do teste é escrita à mão).
-- **Servidor dedicado** — o mod não é carregado nele (só-cliente); o teste real é
-  entrar num mundo.
+Carrega os scripts de verdade do seu DST, lidos direto de `scripts.zip`, com o `strict.lua` ligado, e simula só o motor em C++. É ela que pega o tipo de erro que derrubava a primeira versão: a sintaxe estava certa e os testes com objetos falsos passavam, mas o jogo caía ao ligar o mod.
 
-## Como fazer o teste visual (quando for fazer)
+`spec_ponta.lua` liga o companheiro de verdade (Node) ao jogo da bancada: cria uma versão, une uma atualização, atende um pedido e carrega os mods criados por IA. Mudou o protocolo ou o modelo de mod novo? Rode este primeiro: `python tests/game/run.py ponta`.
 
-1. Abrir o DST pelo Steam (versão 768736 na máquina de referência).
-2. No menu de Mods, habilitar "Workshop Weaver" e Aplicar (o menu reinicia, como na
-   tela de mods original).
-3. Conferir: botão "Workshop Weaver" no menu principal; tela abre nas 5 abas; lista
-   de mods mostra os instalados com estados corretos (ligado/atualização/baixando).
-4. Entrar num mundo: painel visível (recolhido), tecla abre/fecha, "medir" gera
-   `state/perf/sessions/*.json` e `perf.session` na caixa de saída.
-5. Conferir `state/game/outbox.jsonl` com `hello`, `mods.snapshot`, `event` e,
-   se um mod falhar, `loadfail`.
-6. `node workspace/ww.mjs` (quando existir) deve processar a caixa de saída e
-   responder em `state/game/inbox.json`, que o painel mostra.
+`spec_sessao.lua` derruba a sessão da conta Klei no meio da partida e trava a troca de mundo em tela preta (`ENGINE.account` é a conta de mentira).
+
+`spec_cliques.lua` clica em tudo, em cada página e janela, no menu e no mundo, e confere no código compilado se todo nome usado existe. Página nova entra sozinha; só precisa de dados na tela para as linhas aparecerem.
+
+`python tests/game/run.py --render <pasta>` desenha cada tela em PNG com as texturas do jogo, para ver o layout sem abrir o jogo. Precisa de Pillow (`WW_PIL_DIR`).
+
+Um mod criado aqui também pode ser testado nela: ponha `tests/spec_*.lua` na pasta dele e rode `python tests/game/run.py --mod <pasta>`. `mods/weaver_missoes/tests` é um exemplo com HUD, mouse e mundo de mentira.
+
+O que ela **não** prova: física, rede, som, desempenho real, foco com controle e o comportamento do Steam (inscrição, download).
+
+## O motor (`tests/motor`)
+
+O jogo vem com um servidor dedicado sem gráficos: o mesmo motor, com as mesmas regras. O teste abre um, offline e com configuração temporária, carrega o Weaver, roda `probe.lua` lá dentro e o encerra antes de criar mundo. São uns 10 segundos e 400 MB; ele se recusa a rodar com menos de 900 MB livres.
+
+É a única prova de que algo grava, lê ou derruba o jogo. A bancada imita as regras medidas aqui (`tests/game/bootstrap.lua`): se uma nova versão do jogo mudar alguma, este teste acusa, e as duas mudam juntas. Para descobrir uma regra nova, escreva a pergunta em `probe.lua` e rode.
+
+Não cobre tela, Steam nem o mundo.
+
+## No jogo
+
+A bancada não substitui isto. Depois de mudar as telas ou os ganchos:
+
+1. Menu > Mods > ligar Workshop Weaver > Aplicar. Se ele estiver "Travado! Desabilitado", ligue de novo: é a marca da queda anterior.
+2. O botão Workshop Weaver aparece no menu principal. Abra as sete páginas.
+3. Com o companheiro aberto, página Workshop: busque algo e abra a página no Steam. Página Mods: o ícone de pasta abre a pasta do mod. Feche o companheiro: a busca avisa e oferece o navegador.
+4. Entre num mundo. A tecla do Weaver abre e fecha, e não reage com o chat aberto.
+5. Desempenho > Medir. Termina sozinho e mostra o resultado.
+6. Com o companheiro aberto (`install-uninstall.bat`, opção 1), escreva um pedido na página Assistentes e veja em `state/shared/BOARD.md`.
+7. Se algo falhar: `node workspace/ww.mjs log`.

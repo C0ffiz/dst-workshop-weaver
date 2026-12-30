@@ -1,0 +1,27 @@
+Workshop Weaver
+
+[b]Gerencie seus mods sem sair do jogo, e troque de mods no meio da partida.[/b] Ligue, desligue, configure, organize, atualize e descubra qual mod está pesando ou derrubando o seu jogo.
+
+Só de cliente: roda no seu computador e funciona em qualquer servidor que aceite mods de cliente. Ninguém mais precisa ter.
+
+[h1]Trocar mods no meio da partida[/h1]
+Está no servidor de alguém e quer ligar ou desligar um mod? Faça ali mesmo e clique em [b]Reconectar e aplicar[/b]. Você sai e volta ao mesmo lugar já com os mods trocados, em uns 20 segundos e sem passar pelo menu. Funciona também nas cavernas. Se o servidor tem senha, o jogo pergunta de novo; o Weaver nunca a guarda.
+
+[h1]O que ele faz[/h1]
+[list]
+[*][b]Mods[/b]: liga, desliga e configura, avisando quando um mod precisa de outro. Favoritos, etiquetas, anotações, grupos que ligam juntos e [b]perfis[/b] que trocam o conjunto inteiro de uma vez.
+[*][b]Workshop[/b]: mostra quais mods têm versão nova e atualiza um ou todos.
+[*][b]Desempenho[/b]: mede quanto de cada quadro vai para o motor, para o jogo e para cada mod, e diz o que está fora do normal.
+[*][b]Diagnóstico[/b]: quando um mod derruba o jogo, mostra qual foi. A tela de erro do próprio jogo ganha um botão que desliga só ele.
+[*][b]Sessão da Klei[/b]: se renova sozinha quando expira no meio da partida. Sem isso, ir para as cavernas termina em tela preta.
+[/list]
+
+[h1]Como abrir[/h1]
+Pelo botão no menu principal, pelo menu de pausa ou com a tecla [b]\[/b], que você troca em Ajustes. Nos 11 idiomas do jogo.
+
+[h1]Bom saber[/h1]
+[list]
+[*]Mods de servidor são ligados por mundo, nos mundos que você hospeda. No servidor dos outros, só mudam os seus mods de cliente.
+[*]Suas listas, perfis e medições ficam no seu computador.
+[*]A [url=https://github.com/C0ffiz/dst-workshop-weaver]versão do GitHub[/url] tem também a busca do Workshop dentro do jogo, versões suas de um mod e assistentes de IA, com um programa pequeno que roda fora do jogo. Com as duas instaladas, só a do GitHub trabalha.
+[/list]

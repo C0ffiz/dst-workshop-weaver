@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "dst_mod_bridge": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "workspace/mcp-server.mjs"
+      ]
+    }
+  }
+}

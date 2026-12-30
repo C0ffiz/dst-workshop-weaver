@@ -24,6 +24,10 @@ confira a data antes de confiar num caminho.
 - Um mod `client_only_mod = true` tem o `modmain.lua` executado no menu na inicialização
   (confirmado no `client_log.txt` da máquina: "Loading mod: ..." para mods só-cliente).
   Por isso o Workshop Weaver não depende de arquivos carregados pelo motor.
+- Esse ambiente **não tem** `pcall`, `rawget`, `os`, `io`, `tonumber` nem `setmetatable`: só por `GLOBAL`.
+  Já um arquivo carregado com `require` roda em `_G` com `strict.lua`, onde `GLOBAL` não existe e lê-lo é erro
+  fatal. A versão 0.1 confundia os dois e derrubava o jogo ao ser ligada (`ww_env.lua:12: variable 'GLOBAL' is
+  not declared`).
 - Mod que erra ao carregar vai para `ModManager.failedmods` (lista `{name, error}`),
   recebe `KnownModIndex:DisableBecauseBad(name)` e `modinfo.failed = true`.
 - No menu, mods de servidor são desabilitados antes do carregamento (`DisableAllServerMods`);
@@ -59,12 +63,15 @@ confira a data antes de confiar num caminho.
 | Abrir links | `VisitURL(url)` |
 | Console | `ExecuteConsoleCommand(fnstr)` roda `loadstring(fnstr)` no ambiente global |
 
-- **Sem sandbox de arquivos**: os scripts do próprio jogo usam `io.open` e `loadfile`.
-  O mod consegue ler e gravar na própria pasta com caminhos relativos (`../mods/<nome>/...`).
+- **Há sandbox de arquivos, e ele é silencioso.** Um mod lê de qualquer lugar, mas só grava em `unsafedata/`.
+  Esta nota dizia o contrário, deduzido dos scripts do jogo, que têm permissões que os mods não têm. Medido no
+  motor em 2026-12-23: a tabela está em `ai/MOD-DEVELOPMENT.md` e o teste em `tests/motor`.
 - **Sem DLLs necessárias**: a comunicação com o processo externo pode ser por arquivos
   (`io`) ou por HTTP local (`TheSim:QueryServer`). O projeto `dst-mcp` usa
   `QueryServer` com POST para `http://127.0.0.1:8766/exchange` no cliente real no Windows.
-- `TheSim:QueryServer` para domínios fora da Klei **não foi testado por nós**.
+- `TheSim:QueryServer` **recusa domínios fora de uma lista fixa** (medido no jogo em 2026-12-26, versão 768999): só os da
+  Klei, `127.0.0.1` e `localhost`. No resto, escreve no log `tried to access a URL not permitted by the game` e **nunca
+  chama a função de resposta**: quem espera por ela espera para sempre. `VisitURL` abre só `http://` e `https://`.
 
 ## 4. Interface (verificado em `widgets/redux/templates.lua` e telas do jogo)
 
@@ -101,46 +108,34 @@ confira a data antes de confiar num caminho.
   `og:title`, `workshopItemTitle`, tamanho e datas de publicação/atualização.
 - `steamcmd` não está instalado na máquina de teste; `workshop_download_item` **não foi testado**.
 
-## 6. Convenções de arquivos das ferramentas de IA (fontes: ruler, augent, agentskills.io — ver §9)
+## 5a. Sessão da conta Klei e troca de mundo (verificado em 2026-12-27, versão 768999)
 
-Duas tabelas mantidas pela comunidade foram comparadas. Onde elas concordam, o caminho é
-tratado como confiável; onde divergem, o Weaver gera a união.
+De 26 registros (`client_log`) da máquina de teste e dos scripts do jogo:
 
-| Ferramenta | Regras (projeto) | MCP (projeto) | Skills |
-| --- | --- | --- | --- |
-| Claude Code | `CLAUDE.md`, `.claude/rules/` | `.mcp.json` | `.claude/skills/` |
-| Codex CLI | `AGENTS.md` | `~/.codex/config.toml` (global) | `.agents/skills/` |
-| GitHub Copilot | `AGENTS.md`, `.github/copilot-instructions.md` | `.mcp.json`, `.github/mcp.json` | `.github/skills/` |
-| Cursor | `AGENTS.md`*, `.cursor/rules/*.mdc` | `.cursor/mcp.json` | `.cursor/skills/` |
-| Windsurf | `AGENTS.md`*, `.windsurf/rules/*.md` | `.windsurf/mcp_config.json` | `.windsurf/skills/` |
-| Gemini CLI | `GEMINI.md` | `.gemini/settings.json` | `.gemini/skills/` |
-| Qwen Code | `QWEN.md`*, `AGENTS.md` | `.qwen/settings.json` | `.qwen/skills/` |
-| OpenCode | `AGENTS.md` | `opencode.json` | `.opencode/skills/` |
-| Cline | `.clinerules/` | `.cline/mcp.json` (não confirmado) | — |
-| Roo Code | `AGENTS.md`*, `.roo/rules/` | `.roo/mcp.json` | `.roo/skills/` |
-| Kilo Code | `AGENTS.md`*, `.kilocode/rules/` | `.kilocode/mcp.json` | `.kilocode/skills/` |
-| Junie | `AGENTS.md`*, `.junie/guidelines.md` | `.junie/mcp.json`* | `.junie/skills/` |
-| Kiro | `.kiro/steering/*.md` | `.kiro/settings/mcp.json` | `.kiro/skills/` |
-| Augment Code | `.augment/rules/*.md` | global (interface) | — |
-| Antigravity | `.agent/rules/*.md` | global (interface) | `.agent/skills/` |
-| Warp | `WARP.md` | — | — |
-| Zed | `AGENTS.md` | `.zed/settings.json` | `.agents/skills/` |
-| Amp, Jules, Factory Droid | `AGENTS.md` | global | `.agents/skills/` |
-| Aider | `AGENTS.md` + `.aider.conf.yml` (`read`) | `.mcp.json` | — |
-| Amazon Q CLI | `.amazonq/rules/` | `.amazonq/mcp.json` | — |
+- `[200] Account Communication Success (3)` é a entrada pela Steam; `(6)` é a conferência da sessão, de 30 em 30
+  minutos e ao voltar ao menu; `(13)` é a entrada num servidor.
+- `Account Failed (6): "E_INVALID_TOKEN"` = a sessão caiu. No menu, o jogo entra de novo no segundo seguinte. Dentro
+  do mundo, não: segue sem sessão, e aparece `Trying to send Multi key values when there is no authentication token!`.
+- Sem sessão, trocar de mundo dá `HTTP_403 E_AUTH_FAILURE`, `OnDestinationInfoResponse migration info: |0` e tela
+  preta sem fim: `OnPlayerDeactivated` (`gamelogic.lua`) já tirou as telas e apagou a imagem. Foi assim nas 3 trocas
+  sem sessão; nas 28 com sessão, o endereço veio certo. Reabrindo o jogo e entrando no servidor, ele leva o
+  personagem direto para as cavernas.
+- Na versão 768736, 46 conferências da sessão e nenhuma falha. Na 768999, 23 certas e 9 falhas, em 5 de 15 aberturas do jogo. **A causa de a sessão cair não
+  foi achada**: a versão nova e o Weaver chegaram à máquina na mesma época, então os registros não separam os dois.
+  Nenhum mod instalado que se possa ler chama o `AccountManager`.
+- `TheFrontEnd:GetAccountManager()` tem `HasAuthToken`, `IsWaitingForResponse` e `Login("Client Login")`, que é o que
+  `screens/redux/mainscreen.lua` chama. **Chamar `Login` com o mundo aberto ainda não foi visto no jogo de verdade**;
+  por isso `ww_session` conta as tentativas a que o jogo não sobreviveu e, na segunda, passa só a avisar.
 
-`*` = só uma das duas fontes afirma que a ferramenta lê esse arquivo. Por isso o Weaver
-gera também o arquivo nativo correspondente. Ferramentas hospedadas sem arquivo de projeto
-(Bolt, v0, Lovable, Replit Agent, Devin) recebem um prompt de inicialização para colar.
+## 6. Onde cada ferramenta de IA lê seus arquivos
 
-- Skills: padrão aberto em <https://agentskills.io/specification> — pasta `nome/SKILL.md`
-  com frontmatter `name` e `description`; local neutro `.agents/skills/`.
-- MCP: JSON-RPC 2.0 por stdio, uma mensagem JSON por linha.
+A tabela que estava aqui vinha de listas da comunidade e tinha caminhos errados (Junie, Kilo, Windsurf).
+Foi refeita a partir da documentação oficial de cada ferramenta: `docs/AI-SETUP.md`.
 
-## 7. Projetos relacionados indicados pelo mantenedor (ver `docs/RELATED-PROJECTS.md`)
+## 7. Projetos relacionados
 
-Lidos em 2026-12-22. Nenhum código deles foi copiado: três não têm licença permissiva
-(duas são não comerciais e uma não declara licença).
+Indicados pelo mantenedor em `Links.txt`. Lidos em 2026-12-22; nenhum código deles foi copiado,
+porque três não têm licença que permita.
 
 ## 8. Ambiente da máquina de teste
 

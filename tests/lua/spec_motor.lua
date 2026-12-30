@@ -5,6 +5,7 @@ local U = require("ww_util")
 local Store = require("ww_store")
 local ww_env = require("ww_env")
 local ww_game = require("ww_game")
+local Profiler = require("ww_profiler")
 local Mods = require("ww_mods")
 
 ------------------------------------------------------------------
@@ -129,7 +130,8 @@ local function ents_stub(defs)
             prefab = d.prefab,
             IsValid = function(_) return d.valid ~= false end,
             IsAsleep = function(_) return d.asleep and true or false end,
-            animstate = d.anim and {} or nil,
+            AnimState = d.anim and {} or nil,
+            widget = d.ui and {} or nil,
             Light = d.light and {} or nil,
             Network = d.net and {} or nil,
             Transform = d.x ~= nil and {
@@ -209,7 +211,8 @@ T.test("env: dentro do mundo usa o ModManager; estado ruim e falha aparecem", fu
     local list = ww_env.entries(nil, "world")
     local by = Mods.by_name(list)
     T.eq(by["workshop-3"].enabled, true)
-    T.eq(by["workshop-1"].enabled, false, "o estado do mundo não olha o KnownModIndex")
+    T.eq(by["workshop-3"].loaded, true)
+    T.eq(by["workshop-1"].enabled, false)
     T.eq(Mods.status(by["workshop-1"]), "bad")
     T.eq(Mods.status(by["workshop-2"]), "bad", "load_failed também")
     T.eq(Mods.status(by["workshop-3"]), "on")
@@ -284,12 +287,14 @@ T.test("game: censo de entidades com distância e mais numerosos", function()
             { prefab = "rabbit", x = 8, z = 0, anim = true },
             { prefab = "campfire", x = 100, z = 0, light = true, net = true },
             { prefab = "invalid", valid = false },
+            { ui = true }, { ui = true },
             { prefab = "torch", x = 1, z = 1, anim = true, light = true, net = true },
         }),
         ThePlayer = { IsValid = function(_) return true end, Transform = { GetWorldPosition = function(_) return 0, 0, 0 end } },
     })
     local c = ww_game.census(10)
-    T.eq(c.total, 5, "inválido não conta")
+    T.eq(c.total, 5, "inválido e interface não contam")
+    T.eq(c.ui, 2)
     T.eq(c.awake, 4)
     T.eq(c.animated, 2, "acordados com animstate")
     T.eq(c.lights, 2)
@@ -325,52 +330,148 @@ T.test("game: atribuição por origem do arquivo", function()
     T.eq(ww_game.file_from_source("=spec"), "?")
 end)
 
-T.test("game: sessão de medição atribui callbacks ao mod e fecha relatório", function()
+T.test("game: sessão de medição atribui o tempo ao mod e desfaz os ganchos", function()
     local clock = { now = 0 }
     clock.clock = function() return clock.now end
     -- função de um mod fictício: o nome do chunk define a origem
-    local modfn = loadstring("return 1", "@../mods/fake_mod/scripts/heavy.lua")
-    local sch = { ExecutePeriodic = function(self, period, fn) self.last = fn end }
+    WW_TEST_WORK = function() clock.now = clock.now + 0.012 end
+    local modfn = loadstring("WW_TEST_WORK() return 1, nil, 3", "@../mods/fake_mod/scripts/heavy.lua")
+    local gamefn = loadstring("return 7", "@scripts/x.lua")
+    local old_task = { fn = modfn }
+    local sch = { attime = { [5] = { [old_task] = true } } }
+    sch.ExecutePeriodic = function(self, period, fn) return { fn = fn } end
+    local original = sch.ExecutePeriodic
     ww_game.bind({ scheduler = sch, Ents = ents_stub({ { prefab = "a", x = 0, z = 0 } }) })
     T.ok(ww_game.perf_begin("client", { clock = clock.clock }))
     T.eq(ww_game.perf_recording(), true)
-    sch:ExecutePeriodic(5, modfn)
-    T.ok(sch.last ~= nil, "a função foi embrulhada")
+    T.ok(old_task.fn ~= modfn, "tarefa que já existia também é medida")
+    local new_task = sch:ExecutePeriodic(5, modfn)
+    T.ok(new_task.fn ~= modfn, "tarefa nova é medida")
+    local other = sch:ExecutePeriodic(5, gamefn)
     for _ = 1, 60 do
         clock.now = clock.now + 1 / 60
         ww_game.perf_frame(1 / 60)
     end
     ww_game.perf_census(10)
     ww_game.perf_mem()
-    sch.last() -- roda uma vez pelo embrulho, alimenta stats
-    local rep, err = ww_game.perf_end({ game_version = "768736" })
+    local a, b, c = old_task.fn()
+    T.ok(a == 1 and b == nil and c == 3, "todos os retornos passam pelo embrulho")
+    new_task.fn()
+    T.eq(other.fn(), 7)
+    ww_game.perf_frame(1 / 60)
+    local rep, err = ww_game.perf_end({ game_version = "768736", titles = { fake_mod = "Mod Falso" } })
     T.ok(rep ~= nil, tostring(err))
     T.eq(ww_game.perf_recording(), false)
-    T.ok(rep.frame ~= nil and rep.frame.samples == 60)
-    T.ok(rep.entities ~= nil and rep.entities.total == 1, "censo entrou no relatório")
-    T.ok(rep.world ~= nil)
+    T.eq(old_task.fn, modfn, "a tarefa volta ao original")
+    T.eq(new_task.fn, modfn)
+    T.eq(sch.ExecutePeriodic, original, "o agendador volta ao original")
+    T.eq(rep.frame.samples, 61)
+    T.eq(rep.entities.total, 1, "censo entrou no relatório")
     T.eq(rep.game_version, "768736")
     local row = rep.mods_cpu[1]
-    T.ok(row ~= nil and row.mod == "fake_mod", row and row.mod or "sem linha")
-    T.ok(row.calls >= 1)
-    T.ok(row.worst == "tarefa:heavy")
-    local rep2 = ww_game.perf_end({})
-    T.eq(rep2, nil)
-    -- nova sessão zera o delta (não soma o que já foi medido)
-    ww_game.bind({ scheduler = sch })
+    T.eq(row.mod, "fake_mod")
+    T.eq(row.title, "Mod Falso")
+    T.eq(row.calls, 2)
+    T.eq(row.spikes, 2, "12 ms conta como pico")
+    T.eq(row.worst, "task:heavy")
+    T.eq(ww_game.perf_end({}), nil)
+    -- sessão nova começa do zero
     ww_game.perf_begin("client", { clock = clock.clock })
     local rep3, err3 = ww_game.perf_end({})
     T.eq(rep3, nil, "sessão sem frames não gera relatório")
     T.ok(type(err3) == "string")
-    T.eq(ww_game.perf_recording(), false)
+    WW_TEST_WORK = nil
+end)
+
+T.test("profiler: fases do quadro, componentes por categoria e mod oculto", function()
+    local clock = { now = 0 }
+    local tick = function(ms) clock.now = clock.now + ms / 1000 end
+    local index = { ProfilerPush = function() end, ProfilerPop = function() end }
+    local sim = setmetatable({}, { __index = index })
+    local push0, pop0 = index.ProfilerPush, index.ProfilerPop
+    local Cmp = { OnUpdate = loadstring("WW_TEST_TICK(2)", "@../mods/workshop-9/scripts/components/pesado.lua") }
+    Cmp.__index = Cmp
+    WW_TEST_TICK = tick
+    local function ent(tags)
+        return { prefab = "x", components = {}, HasTag = function(_, t) return tags[t] == true end }
+    end
+    local wall = ent({ structure = true })
+    local cmp = setmetatable({ inst = wall }, Cmp)
+    wall.updatecomponents = { [cmp] = "pesado" }
+    local onupdate = Cmp.OnUpdate
+    require("ww_g").bind({ TheSim = sim, UpdatingEnts = { wall } })
+    T.ok(Profiler.start({ clock = function() return clock.now end }))
+    for _ = 1, 10 do
+        sim:ProfilerPush("RPC queue") tick(1) sim:ProfilerPop()
+        sim:ProfilerPush("updating components")
+        cmp:OnUpdate(0.1)
+        sim:ProfilerPush("LuaSG") tick(1) sim:ProfilerPop()
+        sim:ProfilerPop()
+        tick(16) -- motor
+    end
+    local raw = Profiler.stop()
+    T.eq(index.ProfilerPush, push0, "marcas de fase devolvidas")
+    T.eq(index.ProfilerPop, pop0)
+    T.eq(Cmp.OnUpdate, onupdate, "classe do componente devolvida")
+    local rep = Profiler.report(raw)
+    T.near(rep.budget.frame_ms, 20, 0.01)
+    T.near(rep.budget.lua_pct + rep.budget.engine_pct, 100, 0.01)
+    T.ok(rep.budget.engine_pct > 70, "o motor é o que sobra")
+    T.eq(rep.budget.phases[1].label, "Componentes", "2 ms por quadro, sem contar a fase de dentro")
+    T.eq(rep.categories[1].id, "structure")
+    T.eq(rep.mods_cpu[1].mod, "workshop-9")
+    T.eq(rep.mods_cpu[1].worst, "component:pesado")
+    local hidden = Profiler.report(raw, { ["workshop-9"] = true })
+    T.eq(hidden.mods_cpu[1].mod, "(oculto)", "mod excluído das IAs não aparece pelo nome")
+    T.eq(hidden.mods_cpu[1].worst, "?")
+    WW_TEST_TICK = nil
+    require("ww_g").bind(nil)
 end)
 
 ------------------------------------------------------------------
 -- verificação de sintaxe dos arquivos só-de-jogo
 ------------------------------------------------------------------
 
+T.test("profiler: mod que embrulha outro recebe só o tempo próprio, e tudo volta ao lugar", function()
+    local now = 0
+    TEST_SPEND = function(ms) now = now + ms / 1000 end
+    local function from(file, code) return assert(loadstring(code, "@../mods/" .. file))() end
+    -- a classe é do mod_dono; o mod_medidor embrulha e o mod_hud embrulha por cima
+    local Panel = from("mod_dono/scripts/widgets/painel.lua", [[
+        local C = { _ctor = function() end }
+        C.__index = C
+        function C:OnUpdate(dt) TEST_SPEND(6) return "do dono", dt end
+        return C]])
+    local original = Panel.OnUpdate
+    TEST_PANEL = Panel
+    from("mod_medidor/modmain.lua", "local fn = TEST_PANEL.OnUpdate TEST_PANEL.OnUpdate = function(...) TEST_SPEND(1) return fn(...) end")
+    from("mod_hud/modmain.lua", "local old = TEST_PANEL.OnUpdate local ajuda = tostring TEST_PANEL.OnUpdate = function(...) TEST_SPEND(2) ajuda(1) return old(...) end")
+    local wrapped = Panel.OnUpdate
+    local w = setmetatable({ name = "Painel" }, Panel)
+    local real = rawget(_G, "TheFrontEnd")
+    rawset(_G, "TheFrontEnd", { updating_widgets = { [w] = true } })
+    T.ok(Profiler.start({ clock = function() return now end }))
+    for _ = 1, 10 do
+        local a, b = w:OnUpdate(0.1)
+        T.eq({ a, b }, { "do dono", 0.1 })
+    end
+    local r = Profiler.report(Profiler.stop())
+    rawset(_G, "TheFrontEnd", real)
+    local ms = {}
+    for _, m in ipairs(r.mods_cpu) do ms[m.id] = math.floor(m.pct + 0.5) end
+    -- 6, 2 e 1 de um total de 9
+    T.eq(ms, { mod_dono = 67, mod_hud = 22, mod_medidor = 11 })
+    T.eq(Panel.OnUpdate, wrapped)
+    local _, inner = debug.getupvalue(wrapped, 1)
+    if type(inner) ~= "function" or inner == tostring then _, inner = debug.getupvalue(wrapped, 2) end
+    local found = false
+    for i = 1, 5 do local _, v = debug.getupvalue(inner, i) found = found or v == original end
+    T.ok(found, "a original voltou para dentro do embrulho")
+    TEST_SPEND, TEST_PANEL = nil, nil
+end)
+
 T.test("motor: arquivos do jogo compilam (sintaxe Lua 5.1)", function()
-    for _, rel in ipairs({ "modinfo.lua", "ww_ui.lua", "ww_screen.lua", "modmain.lua" }) do
+    for _, rel in ipairs({ "../modinfo.lua", "../modmain.lua", "ww_main.lua", "ww_ui.lua", "ww_screen.lua", "ww_hud.lua" }) do
         local path = WW_SCRIPTS_DIR .. "/" .. rel
         local f = io.open(path, "rb")
         if f then
@@ -379,7 +480,7 @@ T.test("motor: arquivos do jogo compilam (sintaxe Lua 5.1)", function()
             local fn, err = loadstring(text, "@" .. rel)
             T.ok(fn ~= nil, rel .. " não compila: " .. tostring(err))
         else
-            T.ok(true, rel .. " ainda não existe (etapa futura)")
+            T.ok(false, rel .. " não encontrado")
         end
     end
 end)
@@ -409,5 +510,5 @@ T.test("motor: modinfo executa em ambiente limpo e define os campos mínimos", f
         T.ok(opt.default ~= nil, "opção sem default: " .. tostring(opt.name))
         names[#names + 1] = opt.name
     end
-    T.eq(names, { "KEY_PANEL", "MENU_BUTTON", "POLL_INTERVAL", "CENSUS_INTERVAL", "DEEP_PROFILE" })
+    T.eq(names, { "KEY_PANEL", "MENU_BUTTON" })
 end)

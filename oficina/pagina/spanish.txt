@@ -1,0 +1,27 @@
+Workshop Weaver
+
+[b]Gestiona tus mods sin salir del juego y cámbialos en mitad de la partida.[/b] Activa, desactiva, configura, organiza, actualiza y descubre qué mod está frenando o tirando tu juego.
+
+Solo de cliente: funciona en tu ordenador y en cualquier servidor que admita mods de cliente. Nadie más lo necesita.
+
+[h1]Cambiar mods en mitad de la partida[/h1]
+¿Estás en el servidor de alguien y quieres activar o desactivar un mod? Hazlo ahí mismo y pulsa [b]Reconectar y aplicar[/b]. Sales y vuelves al mismo sitio con los mods ya cambiados, en unos 20 segundos y sin pasar por el menú. También funciona en las cuevas. Si el servidor tiene contraseña, el juego la pide otra vez; el Weaver nunca la guarda.
+
+[h1]Qué hace[/h1]
+[list]
+[*][b]Mods[/b]: activa, desactiva y configura, con aviso cuando un mod necesita otro. Favoritos, etiquetas, notas, grupos que se activan juntos y [b]perfiles[/b] que cambian todo el conjunto de una vez.
+[*][b]Workshop[/b]: muestra qué mods tienen versión nueva y actualiza uno o todos.
+[*][b]Rendimiento[/b]: mide cuánto de cada fotograma va al motor, al juego y a cada mod, y dice qué se sale de lo normal.
+[*][b]Diagnóstico[/b]: cuando un mod tira el juego, muestra cuál fue. La pantalla de error del propio juego gana un botón que desactiva solo ese.
+[*][b]Sesión de Klei[/b]: se renueva sola si caduca mientras juegas. Sin eso, ir a las cuevas acaba en una pantalla negra.
+[/list]
+
+[h1]Cómo abrirlo[/h1]
+Con el botón del menú principal, desde el menú de pausa o con la tecla [b]\[/b], que puedes cambiar en Ajustes. En los 11 idiomas del juego.
+
+[h1]Conviene saber[/h1]
+[list]
+[*]Los mods de servidor se activan por mundo, en los mundos que tú alojas. En el servidor de otros solo cambian tus mods de cliente.
+[*]Tus listas, perfiles y mediciones se quedan en tu ordenador.
+[*]La [url=https://github.com/C0ffiz/dst-workshop-weaver]versión de GitHub[/url] añade la búsqueda del Workshop dentro del juego, tus propias versiones de un mod y asistentes de IA, con un pequeño programa que funciona fuera del juego. Su documentación está en portugués. Con las dos instaladas, solo trabaja la de GitHub.
+[/list]
