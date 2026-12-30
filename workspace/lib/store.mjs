@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, "..", "..");
-export const WW_VERSION = "0.3.0";
+export const WW_VERSION = "0.3.1";
 export const STATE = process.env.WW_STATE_DIR
     ? path.resolve(process.env.WW_STATE_DIR)
     : path.join(ROOT, "state");

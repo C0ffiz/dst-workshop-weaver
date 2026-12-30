@@ -1,75 +1,86 @@
-# Como o Weaver funciona
+# How the Weaver works
 
-Três partes que conversam por arquivos. Cada uma funciona sem as outras: sem o companheiro e sem IA, o mod continua gerenciando mods dentro do jogo (só a busca no Workshop vai para o navegador).
+Three parts that talk through files. Each one works without the others: without the companion and without AI, the mod still manages mods inside the game (only Workshop search goes to the browser).
 
 ```
- JOGO (Lua)                      COMPANHEIRO (Node)                IAs
+ GAME (Lua)                      COMPANION (Node)                  AIs
  modmain.lua + scripts/ww_*      workspace/ww.mjs serve            Claude Code, Codex,
- telas, ligar/desligar,    ◄──►  versões em git, análise de  ◄──►  Cursor, Gemini…
- Workshop, medição         state/ mods, log, importação       MCP
+ screens, turning on/off,  ◄──►  versions in git, mod        ◄──►  Cursor, Gemini…
+ Workshop, measuring       state/ analysis, log, importing   MCP
 ```
 
-O companheiro é o mesmo código em dois processos possíveis: a janela `ww.mjs serve` ou o servidor MCP que uma IA abre. Só um por vez cuida dos pedidos do jogo (`state/game/daemon.json`); se ele fechar, outro assume.
+The companion is the same code in two possible processes: the `ww.mjs serve` window or the MCP server an AI opens. Only one at a time looks after the game's requests (`state/game/daemon.json`); if it closes, another takes over.
 
-## Dentro do jogo
+## Inside the game
 
-| Arquivo | Papel |
+| File | Role |
 | --- | --- |
-| `modmain.lua` | Só entrega a pasta e as funções do ambiente de mods a `ww_main`, dentro de um `pcall`. Se o Weaver falhar, o jogo abre sem ele. |
-| `ww_main` | Liga tudo ao jogo: menu, HUD, tecla, relógio, atualizações. |
-| `ww_g` | Único lugar que lê globais do jogo, com `rawget`. Ler uma global não declarada derruba o jogo. |
-| `ww_env`, `ww_game` | Conversam com `KnownModIndex`, `ShardSaveGameIndex` e `TheSim`. |
-| `ww_actions` | Regras de ligar, desligar, configurar, instalar e atualizar, com as dependências. |
-| `ww_workshop` | Pede a busca do Workshop ao companheiro e lê a resposta. |
-| `ww_profiler`, `ww_perf`, `ww_drawtest` | Medição por fase, por mod, por tipo de objeto e por desenho. |
-| `ww_session` | Renova a sessão da conta Klei quando ela cai e dá saída quando a troca de mundo trava em tela preta. |
-| `ww_crash` | Guarda a queda, aponta o mod e oferece desligar só ele. |
-| `ww_dev` | Canal para uma IA rodar Lua no jogo. Desligado; só o jogador liga. |
-| `ww_bridge`, `ww_store`, `ww_settings`, `ww_mods`, `ww_util` | Arquivos, organização, ajustes e regras sem depender do motor. |
-| `ww_ui`, `ww_screen`, `ww_hud`, `ww_icons`, `ww_pages/*` | Telas, com as peças do próprio jogo. |
+| `modmain.lua` | Only hands the folder and the functions of the mod environment to `ww_main`, inside a `pcall`. If the Weaver fails, the game opens without it. |
+| `ww_main` | Connects everything to the game: menu, HUD, key, clock, updates. |
+| `ww_g` | The only place that reads the game's globals, with `rawget`. Reading an undeclared global crashes the game. |
+| `ww_env`, `ww_game` | Talk to `KnownModIndex`, `ShardSaveGameIndex` and `TheSim`. |
+| `ww_actions` | Rules for turning on, turning off, configuring, installing and updating, with dependencies. |
+| `ww_reconnect` | Leaves the server and comes back with the mods changed, or restarts the player's own world. |
+| `ww_workshop` | Asks the companion for the Workshop search and reads the answer. |
+| `ww_profiler`, `ww_perf`, `ww_drawtest` | Measuring by phase, by mod, by type of object and by drawing. |
+| `ww_session` | Renews the Klei account session when it drops and offers a way out when the change of world hangs on a black screen. |
+| `ww_crash` | Saves the crash, points at the mod and offers to turn off only that one. |
+| `ww_dev` | Channel for an AI to run Lua in the game. Off; only the player turns it on. |
+| `ww_bridge`, `ww_store`, `ww_settings`, `ww_mods`, `ww_util` | Files, organization, settings and rules, without depending on the engine. |
+| `ww_ui`, `ww_screen`, `ww_hud`, `ww_icons`, `ww_pages/*` | Screens, made with the game's own pieces. |
 
-Decisões que não são óbvias:
+Decisions that are not obvious:
 
-- **Só cliente** (`client_only_mod`): entra em qualquer servidor sem pedir nada a ninguém.
-- **`priority = -2000`**: carrega por último, para a medição envolver o que os outros mods instalaram.
-- **Medição só liga quando o jogador pede.** Os ganchos entram no começo e saem no fim; fora disso, o custo é o de um widget no HUD.
-- **Nada trava o quadro**: a busca no Workshop é assíncrona, listas longas usam rolagem com poucas linhas de verdade.
-- **O motor só deixa um mod gravar em `client_save/unsafedata`.** O que o jogo escreve mora lá e o que vem de fora mora em `state/`; `docs/BRIDGE-PROTOCOL.md` explica. A versão 0.1 gravava em `state/` e nada era salvo, sem erro nenhum.
-- **Idiomas:** todo texto de tela passa por `tr("texto em português")` (`ww_lang.lua` no jogo, `lib/lang.mjs` no companheiro). As traduções ficam em `scripts/ww_lang/<código>.lua`; sem tradução vale o inglês. Texto novo? `node workspace/ww.mjs lang` diz o que falta, e `lang <código>` cria ou arruma um idioma. `python tests/game/run.py idioma --lang de` confere se tudo cabe.
-- **Navegação sem mouse** sai da posição na tela (`ww_nav.lua`): página nova já nasce navegável.
+- **Client only** (`client_only_mod`): it joins any server without asking anything of anyone.
+- **`priority = -2000`**: it loads last, so that measuring wraps what the other mods installed.
+- **Measuring only starts when the player asks.** The hooks go in at the start and come out at the end; the rest of the time, the cost is one widget on the HUD.
+- **Nothing blocks the frame**: Workshop search is asynchronous, and long lists scroll with only a few real rows.
+- **The engine only lets a mod write to `client_save/unsafedata`.** What the game writes lives there and what comes from outside lives in `state/`; `docs/BRIDGE-PROTOCOL.md` explains it. Version 0.1 wrote to `state/` and nothing was saved, without any error.
+- **Languages:** every text on screen goes through `tr("text in Portuguese")` (`ww_lang.lua` in the game, `lib/lang.mjs` in the companion). Translations are in `scripts/ww_lang/<code>.lua`; without a translation, English is used. New text? `node workspace/ww.mjs lang` says what is missing, and `lang <code>` creates or tidies up a language. `python tests/game/run.py idioma --lang de` checks that everything fits.
+- **Navigation without a mouse** comes from the position on screen (`ww_nav.lua`): a new page is navigable from the start.
 
-## Companheiro
+## Companion
 
-| Arquivo em `workspace/lib/` | Papel |
+| File in `workspace/lib/` | Role |
 | --- | --- |
-| `store.mjs` | Tudo que lê e grava `state/`, com trava entre processos e gravação por troca de arquivo. |
-| `bridge.mjs` | Lê os pedidos do jogo, responde, vigia atualizações. |
-| `branches.mjs` | Versões editadas de mods. |
-| `scan.mjs` | O que cada mod altera, conflitos e repetidos. |
-| `scaffold.mjs`, `zip.mjs` | Criar, importar e conferir mods. |
-| `workshop.mjs`, `gamelog.mjs`, `ktex.mjs` | Busca no Workshop, erros do log, imagens do jogo. |
-| `tools.mjs` | As ferramentas das IAs, usadas pelo MCP e pela CLI. |
-| `adapters.mjs` | Onde cada ferramenta de IA procura seus arquivos. |
+| `store.mjs` | Everything that reads and writes `state/`, with a lock between processes and writing by swapping files. |
+| `bridge.mjs` | Reads the game's requests, answers, watches for updates. |
+| `branches.mjs` | Edited versions of mods. |
+| `scan.mjs` | What each mod changes, conflicts and repeats. |
+| `scaffold.mjs`, `zip.mjs` | Create, import and check mods. |
+| `workshop.mjs`, `gamelog.mjs`, `ktex.mjs` | Workshop search, log errors, game images. |
+| `tools.mjs` | The AIs' tools, used by the MCP and the CLI. |
+| `adapters.mjs` | Where each AI tool looks for its files. |
 
-### Versões de um mod
+### Versions of a mod
 
-Editar a pasta de um mod do Workshop não serve: o Steam sobrescreve. Uma versão é uma cópia em `mods/wwb-<origem>-<nome>`, que para o jogo é outro mod. O histórico fica em `state/repos/`, em git, com duas linhas: `upstream` (o original) e `ww` (a do jogador). Não há `.git` dentro da pasta do mod.
+Editing a Workshop mod's folder is no use: Steam overwrites it. A version is a copy in `mods/wwb-<origin>-<name>`, which to the game is another mod. The history is in `state/repos/`, in git, with two lines: `upstream` (the original) and `ww` (the player's). There is no `.git` inside the mod's folder.
 
-1. O companheiro percebe que o original mudou e espera o Steam terminar de gravar.
-2. O jogador vê "atualização para unir" na página Versões. Nada muda sem ele pedir.
-3. A união é feita arquivo por arquivo, a partir do ancestral comum.
-4. Sem disputa, a pasta recebe o resultado. Com disputa, **a pasta não muda** e o mod continua jogável; os arquivos a decidir vão para `state/repos/<versão>/merge/` e vira uma tarefa para a IA.
-5. Cada passo é um ponto de retorno.
+1. The companion notices that the original changed and waits for Steam to finish writing.
+2. The player sees "update to merge" on the Your versions page. Nothing changes without being asked.
+3. The merge is done file by file, from the common ancestor.
+4. Without conflicts, the folder gets the result. With conflicts, **the folder does not change** and the mod is still playable; the files to decide on go to `state/repos/<version>/merge/` and become a task for the AI.
+5. Every step is a point to go back to.
 
-## Limites
+## Reconnecting
 
-- Ligar ou desligar mods só vale ao recarregar: o jogo não descarrega um mod com o mundo aberto. O Weaver aplica e oferece reiniciar o menu, reconectar ao servidor ou sair do mundo.
-- Reconectar (`ww_reconnect`): sair, esperar 1,5 s e entrar de novo com `StartNextInstance`. Sem sair antes, o servidor recusa. Entra-se sempre pela superfície, que encaminha o jogador: as cavernas têm uma senha interna e recusam quem chama direto nelas, mesmo num servidor sem senha. O endereço da superfície só se vê de lá e some depois de reconectar, então fica em `reconnect_address`, pela sessão da superfície (`shardstate:GetMasterSessionId`), que o jogo informa também nas cavernas. A senha nunca é guardada. O Otimizador do Servidor usa o mesmo arquivo e a mesma marca, `DST_RECONNECT_HOOKED`.
-- O motor não informa o custo de texturas. O teste de desenho estima, escondendo cada tipo de objeto por um instante.
-- O motor só deixa um mod acessar endereços da Klei e deste computador, e não abre programas nem pastas. Por isso a busca no Workshop e o botão "Abrir a pasta" dependem do companheiro; sem ele, a página oferece o navegador e mostra onde a pasta está.
-- A busca lê a página pública do Workshop. Se a Valve mudar o formato, a página avisa e oferece o navegador.
-- Mods de servidor só podem ser ligados nos mundos que você hospeda.
+Every time the game's scripts restart, it reads the mod list and their settings from disk again. That is what happens on a change of world, and `ww_reconnect` causes it on purpose. Measured in the game on 2026-12-30:
 
-## A cópia da Oficina
+- **Leave, wait 1.5 s, then join** with `StartNextInstance` and `RESET_ACTION.JOIN_SERVER`. Without leaving first, the server still holds the character and refuses. If it refuses anyway, it tries again, up to 5 times.
+- **Always through the surface**, which sends the player to where the character is. The caves have an internal password and refuse anyone who calls them directly, even on a server without a password.
+- The surface's address can only be seen from there and disappears after a reconnection. So it is kept in `reconnect_address`, by the surface's session (`shardstate:GetMasterSessionId`), which the game also reports in the caves. The password is never saved.
+- **A world the player hosts with caves** is two separate programs that stay on while the game is open, so it works the same, through this computer's address.
+- **A world the player hosts without caves** is the game itself: it saves and asks for a rollback of 0, which starts again from what was just saved.
+- Server Optimizer (`dst-server-turbo`) uses the same file and the same mark, `DST_RECONNECT_HOOKED`, so with both on only one installs the hooks.
 
-`oficina/publicar.py` envia só `modinfo.lua`, `modmain.lua`, o ícone, `images` e `scripts`. O companheiro fica de fora porque não funcionaria: o jogo lista os arquivos de um mod da Steam quando o recebe e não enxerga os que surgem depois em `state/`. `app.steam` (pasta `workshop-…`) esconde as páginas e os botões que dependem dele. Se a cópia da pasta `mods` também estiver ligada, a da Steam não faz nada (`Main.other_copy`). `spec_oficina.lua` monta e testa exatamente o que seria enviado; `oficina/fontes/imagens.py` refaz a capa e as telas da página.
+## Limits
+
+- Turning mods on or off only applies when reloading: the game does not unload a mod with a world open. The Weaver applies it and offers to restart the menu, reconnect or leave the world.
+- The engine does not report the cost of textures. The drawing test estimates it, hiding each type of object for an instant.
+- The engine only lets a mod reach Klei's addresses and this computer, and does not open programs or folders. That is why Workshop search and the "Open the folder" button depend on the companion; without it, the page offers the browser and shows where the folder is.
+- The search reads the Workshop's public page. If Valve changes the format, the page says so and offers the browser.
+- Server mods can only be turned on in the worlds you host.
+
+## The Workshop copy
+
+`oficina/publicar.py` sends only `modinfo.lua`, `modmain.lua`, the icon, `images` and `scripts`. The companion stays out because it would not work: the game lists the files of a Steam mod when it receives it and does not see the ones that show up later in `state/`. `app.steam` (folder `workshop-…`) hides the pages and buttons that depend on it. If the copy in the `mods` folder is also on, the Steam one does nothing (`Main.other_copy`). `spec_oficina.lua` builds and tests exactly what would be sent; `oficina/fontes/imagens.py` redraws the cover and the page's screenshots.

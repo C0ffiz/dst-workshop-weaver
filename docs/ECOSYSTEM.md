@@ -1,55 +1,55 @@
-# Ecossistema: mods que se ajudam
+# Ecosystem: mods that help each other
 
-Decisão do jogador (26/12/2026): em vez de um mod isolado para cada coisa, os mods feitos aqui formam um conjunto. Cada um funciona sozinho e fica melhor quando os outros estão ligados. O Weaver é onde eles nascem; no jogo, eles conversam pela porta descrita abaixo.
+The player's decision (2026-12-26): instead of an isolated mod for each thing, the mods made here form a set. Each one works on its own and gets better when the others are on. The Weaver is where they are born; in the game, they talk through the door described below.
 
-Ao criar ou melhorar um mod:
+When creating or improving a mod:
 
-1. **Veja o que já existe** na tabela de serviços e em `ww_features_list`. Use o serviço de outro mod antes de refazer o que ele faz.
-2. **Ofereça o seu.** O que o mod descobre ou calcula e pode servir a outro vira um serviço, com uma linha nesta página.
-3. **Aproveite os mods do Workshop.** Eles não conhecem a porta. Leia o que eles já guardam (um widget, um arquivo em `client_save`) num mod nosso, e ofereça como serviço. Nunca edite a pasta deles; para mudar o código, crie uma versão.
-4. **Nada é obrigatório.** Sem o outro mod, o seu continua funcionando.
+1. **See what already exists** in the services table and in `ww_features_list`. Use another mod's service before redoing what it does.
+2. **Offer yours.** What the mod finds out or works out and may be useful to another becomes a service, with a line on this page.
+3. **Make use of Workshop mods.** They do not know about the door. Read what they already keep (a widget, a file in `client_save`) in a mod of ours, and offer it as a service. Never edit their folder; to change the code, create a version.
+4. **Nothing is required.** Without the other mod, yours keeps working.
 
-## A porta
+## The door
 
-`workspace/templates/weaver_hub.lua`, copiado sem mudanças para `scripts/weaver_hub.lua` de cada mod. O primeiro que carregar cria a porta. A ordem dos mods não importa e o erro de um não derruba o outro.
+`workspace/templates/weaver_hub.lua`, copied unchanged to `scripts/weaver_hub.lua` of each mod. The first one to load creates the door. The order of the mods does not matter and one's error does not bring down the other.
 
 ```lua
-local hub = GLOBAL.require("weaver_hub")   -- num arquivo de require: require("weaver_hub")
-hub.provide("nome", api)                   -- ofereço; api é uma tabela com v = 1
-hub.use("nome", function(api) end)         -- uso, agora ou quando o outro chegar
+local hub = GLOBAL.require("weaver_hub")   -- in a require file: require("weaver_hub")
+hub.provide("name", api)                   -- I offer it; api is a table with v = 1
+hub.use("name", function(api) end)         -- I use it, now or when the other one arrives
 ```
 
-- Ofereça só quando já dá para usar. `missoes`, por exemplo, só chega dentro de um mundo.
-- Mudou o que uma função recebe ou devolve? Suba `v` e mantenha a antiga. Função nova não precisa.
-- O jogo recomeça o Lua ao entrar e sair de um mundo: nada fica guardado na porta.
-- A porta liga mods **na mesma máquina**. Entre jogadores é preciso um mod de servidor com `AddModRPCHandler`, que no cliente vira mais um serviço.
+- Offer it only when it can already be used. `missoes`, for example, only arrives inside a world.
+- Changed what a function takes or returns? Raise `v` and keep the old one. A new function does not need it.
+- The game restarts Lua when entering and leaving a world: nothing is kept at the door.
+- The door connects mods **on the same machine**. Between players you need a server mod with `AddModRPCHandler`, which on the client becomes one more service.
 
-## Serviços que existem
+## Services that exist
 
-| Serviço | Quem oferece | Para quê |
+| Service | Offered by | What for |
 | --- | --- | --- |
-| `missoes` | `weaver_missoes` | a campanha do personagem, objetivos do jogador e recursos somados de várias fontes |
+| `missoes` | `weaver_missoes` | the character's campaign, the player's goals and resources added up from several sources |
 
-Quem já usa: `claude_bridge` acrescenta a `missoes` a fonte "baús da base", com o que viu em cada baú na última vez que ele foi aberto.
+Who already uses it: `claude_bridge` adds the "base chests" source to `missoes`, with what it saw in each chest the last time it was opened.
 
-### `missoes`, versão 1
+### `missoes`, version 1
 
-| Função | O que faz |
+| Function | What it does |
 | --- | --- |
-| `add(spec)` | cria um objetivo e devolve o número dele, ou `nil` se já existe. `spec`: `{ text = "…" }`, `{ recipe = "heatrock" }`, `{ item = "log", n = 40 }` ou `{ kill = "spider", n = 5 }`, mais `by` (seu mod). Entra em "Seus objetivos" |
-| `done(id)`, `remove(id)` | cumpre ou tira |
-| `list()` | cópia dos objetivos do jogador: `{ id, text, recipe, item, kill, n, by, done }` |
-| `campaign()` | as fases do personagem em jogo: `{ id, path, route, current, optional, steps = { { id, done, optional } } }`. `path` é `sobrevivencia`, `base` ou `bosses`; `route`, nos bosses, é `estacoes`, `sombras` ou `lunar`. A primeira fase, comum a todos, não tem nenhum dos dois |
-| `step(id)` | marca um passo da campanha que o seu mod sabe que foi feito |
-| `source(id, nome, count)` | acrescenta uma fonte de recursos. `count(prefab)` devolve quantos há nela. Sem `count`, a fonte sai |
-| `changed()` | avisa que os números da sua fonte mudaram |
-| `on(evento, fn)` | `added`, `done`: `fn` recebe `{ objective }`. `step_done`, `step_undone`: `{ step }`, o id do passo |
+| `add(spec)` | creates a goal and returns its number, or `nil` if it already exists. `spec`: `{ text = "…" }`, `{ recipe = "heatrock" }`, `{ item = "log", n = 40 }` or `{ kill = "spider", n = 5 }`, plus `by` (your mod). It goes into "Your goals" |
+| `done(id)`, `remove(id)` | completes or removes it |
+| `list()` | copy of the player's goals: `{ id, text, recipe, item, kill, n, by, done }` |
+| `campaign()` | the phases of the character being played: `{ id, path, route, current, optional, steps = { { id, done, optional } } }`. `path` is `sobrevivencia`, `base` or `bosses`; `route`, in bosses, is `estacoes`, `sombras` or `lunar`. The first phase, common to all, has neither |
+| `step(id)` | marks a campaign step your mod knows was done |
+| `source(id, name, count)` | adds a source of resources. `count(prefab)` returns how many there are in it. Without `count`, the source goes away |
+| `changed()` | says that your source's numbers changed |
+| `on(event, fn)` | `added`, `done`: `fn` gets `{ objective }`. `step_done`, `step_undone`: `{ step }`, the step's id |
 
-De fora do jogo (IA, script), as missões chegam por um arquivo: veja `mods/weaver_missoes/README.md`.
+From outside the game (an AI, a script), quests arrive through a file: see `mods/weaver_missoes/README.md`.
 
-## Próximos passos combinados
+## Next steps agreed on
 
-- **Outros jogadores:** um mod de servidor que conta o que cada um carrega e entrega como fonte de `missoes`. Só vale em mundos em que o anfitrião instalar.
-- **Missões da situação:** além da campanha geral, tarefas escolhidas pelo dia, pelo estado do personagem e pela base. Combinado com o jogador para depois; não começar sem ele pedir.
-- **Baús sem o Claude Bridge:** ler o que o Buscador de Baús (`workshop-3848991291`) já lembra.
-- **Outros mods da tela do jogador** que duplicam função ou ocupam espaço demais: trocar um por vez, sempre trazendo os dados do antigo.
+- **Other players:** a server mod that counts what each one carries and hands it over as a source for `missoes`. Only for worlds where the host installs it.
+- **Quests for the situation:** besides the general campaign, tasks chosen by the day, the character's condition and the base. Agreed with the player for later; do not start unless asked.
+- **Chests without Claude Bridge:** read what Chest Finder (`workshop-3848991291`) already remembers.
+- **Other mods on the player's screen** that duplicate a function or take up too much space: replace one at a time, always bringing over the old one's data.

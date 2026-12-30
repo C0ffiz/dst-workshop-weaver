@@ -615,4 +615,5 @@ return {
     ["Procure no navegador: o que você assinar lá aparece aqui na lista de mods. A busca dentro do jogo vem na versão do GitHub."] = "브라우저에서 찾아보세요. 거기서 구독한 모드가 여기 목록에 나타납니다. 게임 안 검색은 GitHub 버전에 있습니다.",
     ["Workshop Weaver {1}, jogo {2}. Arquivos do Weaver: {3}"] = "Workshop Weaver {1}, 게임 {2}. Weaver 파일: {3}",
     ["Versões editadas de mods e assistentes de IA vêm na versão do GitHub: {1}"] = "모드 수정본과 AI 도우미는 GitHub 버전에 있습니다: {1}",
+    ["O mundo é salvo e recomeça no mesmo lugar, já com os mods trocados, sem passar pelo menu. Quem estiver com você recarrega junto."] = "세계를 저장하고 바뀐 모드로 같은 자리에서 다시 시작하며 메뉴를 거치지 않습니다. 함께 하는 사람도 다시 불러옵니다.",
 }

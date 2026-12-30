@@ -1,54 +1,59 @@
 # Workshop Weaver
 
-Gerenciador de mods para *Don't Starve Together*, dentro do próprio jogo, com uma ponte opcional para assistentes de IA criarem, consertarem e otimizarem mods.
+A mod manager for *Don't Starve Together*, inside the game itself, with an optional bridge for AI assistants to create, fix and optimize mods.
 
-É um mod só de cliente: funciona em qualquer servidor e ninguém mais precisa instalar.
+It is a client-only mod: it works on any server and nobody else needs to install it.
 
-## Instalar
+## Install
 
-Pela [Oficina da Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3866393074) vem só a parte do jogo, sem a busca do Workshop, as versões suas e as IAs. Para ter tudo, instale por aqui; com as duas cópias ligadas, só esta trabalha.
+The [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3866393074) copy has only the in-game part, without Workshop search, your own versions of mods and the AIs. To have everything, install it from here; with both copies on, only this one works.
 
-1. Baixe o repositório (Code > Download ZIP) e extraia.
-2. Mova a pasta que tem `modinfo.lua` dentro para `Steam\steamapps\common\Don't Starve Together\mods\`.
-3. No jogo: **Mods > Mods de Cliente > Workshop Weaver**, ligue e clique em Aplicar.
+1. Download the repository (Code > Download ZIP) and extract it.
+2. Move the folder that has `modinfo.lua` inside to `Steam\steamapps\common\Don't Starve Together\mods\`.
+3. In the game: **Mods > Client Mods > Workshop Weaver**, turn it on and click Apply.
 
-Abra pelo botão no menu principal, pelo menu de pausa ou com a tecla `\`.
+Open it with the button in the main menu, from the pause menu or with the `\` key.
 
-Para remover: rode `install-uninstall.bat` e escolha Remover, se tiver usado a instalação das IAs; depois apague a pasta.
+To remove it: run `install-uninstall.bat` and choose Remove, if you used the AI setup; then delete the folder.
 
-## O que faz
+## What it does
 
-| Página | |
+| Page | |
 | --- | --- |
-| **Mods** | Liga, desliga e configura mods, avisando do que um precisa do outro. Abre a pasta de cada um. Etiquetas, grupos (que ligam inteiros), favoritos, ordem e anotações. Perfis trocam o conjunto inteiro de uma vez, mostrando antes o que muda. |
-| **Workshop** | Busca, instala e atualiza mods do Steam sem sair do jogo. A busca usa o companheiro; sem ele, abre no navegador. |
-| **Versões suas** | Edita um mod do Workshop numa cópia sua e une as atualizações do autor depois, sem perder o que você mudou. Mostra as mudanças linha a linha e volta a qualquer ponto guardado. |
-| **Desempenho** | Mede quanto de cada quadro vai para o motor, para o jogo e para cada mod, e diz o que está fora do normal. |
-| **Assistentes** | Pedidos para as IAs, o que está em andamento e as respostas delas. |
-| **Diagnóstico** | Que mod derrubou o jogo, com um botão para desligar só ele. Mods que brigam e mods repetidos. |
-| **Ajustes** | Tecla, avisos, atualização automática, idioma, permissões e, se quiser, esconder o botão "Mods" do menu do jogo (desligado de fábrica). |
+| **Mods** | Turns mods on and off and configures them, warning you when one needs another. Opens each mod's folder. Tags, groups (that turn on as a whole), favorites, order and notes. Profiles swap the whole set at once, showing what changes first. |
+| **Workshop** | Searches, installs and updates Steam mods without leaving the game. Search uses the companion; without it, it opens in the browser. |
+| **Your versions** | Edits a Workshop mod in a copy of your own and merges the author's updates later, without losing what you changed. Shows the changes line by line and goes back to any saved point. |
+| **Performance** | Measures how much of each frame goes to the engine, the game and each mod, and says what is out of the ordinary. |
+| **Assistants** | Requests for the AIs, what is in progress and their answers. |
+| **Diagnostics** | Which mod crashed the game, with a button to turn off only that one. Mods that clash and mods that repeat each other. |
+| **Settings** | Key, notices, automatic updates, language, permissions and, if you want, hiding the game's own "Mods" button (off by default). |
 
-O Weaver também renova a sessão da conta Klei quando ela expira no meio da partida. Sem isso, entrar nas cavernas termina em tela preta; se ela acontecer mesmo assim, uma janela oferece voltar ao menu.
+The Weaver also renews the Klei account session when it expires in the middle of a game. Without that, going to the caves ends in a black screen; if it happens anyway, a window offers to go back to the menu.
 
-Mods de cliente e de servidor aparecem separados. Os de servidor são ligados por mundo, nos mundos que você hospeda. Mudanças valem ao recarregar o menu ou o mundo: o jogo não troca mods com o mundo aberto. Num servidor, **Reconectar e aplicar** sai e volta ao mesmo lugar em uns 20 segundos, sem passar pelo menu. Funciona também nas cavernas. Se ele tem senha, a janela do próprio jogo a pede de novo; o Weaver não a guarda.
+Client and server mods are shown apart. Server mods are turned on per world, in the worlds you host. Changes apply when the menu or the world reloads: the game does not swap mods with a world open. **Reconnect and apply** does that without the menu:
 
-## Companheiro e IAs (opcional)
+- On someone else's server, or in a world you host with caves: you leave and come back to the same place, in about 20 seconds. It works from the caves too. If there is a password, the game's own window asks for it again; the Weaver does not save it.
+- In a world you host without caves: the world is saved and starts again from that point.
 
-O jogo não deixa um mod acessar a Steam nem abrir pastas. A busca no Workshop, o botão que abre a pasta do mod, as versões, a importação, a análise de mods e as IAs usam um programa pequeno que roda fora do jogo. Ele precisa do [Node.js](https://nodejs.org) 18 ou mais novo (testado no 22) e, para as versões, do [git](https://git-scm.com).
+## Companion and AIs (optional)
 
-Dê dois cliques em `install-uninstall.bat`:
+The game does not let a mod reach Steam or open folders. Workshop search, the button that opens a mod's folder, versions, importing, mod analysis and the AIs use a small program that runs outside the game. It needs [Node.js](https://nodejs.org) 18 or newer (tested on 22) and, for versions, [git](https://git-scm.com).
 
-- **Abrir o companheiro agora** deixa uma janela cuidando dos pedidos do jogo, e pergunta se ele deve abrir junto com o Windows.
-- **Instalar** registra o Weaver nas ferramentas de IA que você tem (Claude Code, Codex, Cursor, Gemini CLI e outras).
-- **Remover** desfaz só o que a instalação fez.
+Double-click `install-uninstall.bat`:
 
-Depois é só pedir, no jogo ou na ferramenta: "o jogo caiu, conserte", "crie um mod que mostra a fase da lua", "o que está pesando?". Cada IA lê o que as outras já descobriram e não repete trabalho. Lista completa em [docs/AI-SETUP.md](docs/AI-SETUP.md).
+- **Open the companion now** leaves a window looking after the game's requests, and asks whether it should open together with Windows.
+- **Install** registers the Weaver in the AI tools you have (Claude Code, Codex, Cursor, Gemini CLI and others).
+- **Remove** undoes only what the installation did.
 
-Suas informações ficam só no seu computador, em dois lugares: `state/`, na pasta do mod, e `Documentos/Klei/DoNotStarveTogether/<sua conta>/client_save/unsafedata/` (arquivos `weaver.*`), onde o jogo guarda sua organização, perfis, ajustes e medições. Apagar a pasta do mod não apaga a segunda.
+Then just ask, in the game or in the tool: "the game crashed, fix it", "make a mod that shows the moon phase", "what is slowing me down?". Each AI reads what the others already found out and does not repeat work. Full list in [docs/AI-SETUP.md](docs/AI-SETUP.md).
 
-## Para quem desenvolve
+Your data stays on your computer, in two places: `state/`, in the mod's folder, and `Documents/Klei/DoNotStarveTogether/<your account>/client_save/unsafedata/` (`weaver.*` files), where the game keeps your organization, profiles, settings and measurements. Deleting the mod's folder does not delete the second one.
 
-- [Como funciona](docs/ARCHITECTURE.md)
-- [Arquivos trocados entre jogo, companheiro e IAs](docs/BRIDGE-PROTOCOL.md)
-- [Testes](docs/TESTING.md), que rodam o mod contra os scripts reais do jogo sem abri-lo
-- [Situação e próximos passos](docs/ROADMAP.md)
+## For developers
+
+- [How it works](docs/ARCHITECTURE.md)
+- [Files exchanged between the game, the companion and the AIs](docs/BRIDGE-PROTOCOL.md)
+- [Tests](docs/TESTING.md), which run the mod against the game's real scripts without opening it
+- [Status and next steps](docs/ROADMAP.md)
+
+The code, its comments and the texts it translates from are in Portuguese; the documentation is in English.

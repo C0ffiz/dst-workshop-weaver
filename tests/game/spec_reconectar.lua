@@ -134,6 +134,55 @@ T.test("nas cavernas: volta pela superfície, e a senha interna delas não conta
     master, here, listing, password = "SUPERFICIE", "SUPERFICIE", nil, true
 end)
 
+T.test("no mundo que ele hospeda, com cavernas: volta pelo endereço deste computador", function()
+    local net = getmetatable(TheNet).__index
+    net.GetIsHosting = function() return true end
+    master, here, listing, password = "MEU", "CAVERNA", { ip = "200.1.2.3", port = 10998 }, true
+    T.eq(R.address().ip .. ":" .. R.address().port, "127.0.0.1:10999")
+    T.ok(not R.needs_password(), "a senha interna das cavernas não é a dele")
+    here, listing = "MEU", { ip = "200.1.2.3", port = 10999 }
+    T.ok(R.needs_password() and R.address().pass, "na superfície dá para saber que tem")
+    here = "CAVERNA"
+    T.ok(R.needs_password(), "e nas cavernas ele lembra")
+    -- a senha que ele pôs ao criar o mundo
+    here, left, started = "MEU", 0, {}
+    local was = rawget(_G, "ShardSaveGameIndex")
+    getmetatable(TheSim).__index.GetSaveFiles = function() return { [1] = true, [3] = true } end
+    rawset(_G, "ShardSaveGameIndex", { GetShardIndex = function(_, slot)
+        return {
+            GetSession = function() return slot == 3 and "MEU" or "OUTRO" end,
+            GetServerData = function() return { password = slot == 3 and "senha-do-dono" or "de-outro-mundo" } end,
+        }
+    end })
+    T.ok(not R.needs_password(), "perguntou a senha do mundo dele")
+    R.start()
+    ENGINE.advance(R.WAIT + 0.2)
+    T.eq(started[1].serverPassword, "senha-do-dono")
+    T.eq(started[1].serverIp .. ":" .. started[1].serverPort, "127.0.0.1:10999")
+    T.ok(not ENGINE.storage.reconnect_address:find("senha-do-dono", 1, true), "guardou a senha")
+    rawset(_G, "ShardSaveGameIndex", was)
+    net.GetIsHosting = function() return false end
+    master, here, listing = "SUPERFICIE", "SUPERFICIE", nil
+end)
+
+T.test("sem cavernas o jogo dele é o servidor: salva e recomeça do ponto salvo", function()
+    local net, steps = getmetatable(TheNet).__index, {}
+    ENGINE.is_client, TheWorld.ismastersim = false, true
+    net.IsDedicated = function() return false end
+    net.SendWorldRollbackRequestToServer = function(_, n) steps[#steps + 1] = "recomeça " .. n end
+    rawset(_G, "ShardGameIndex", { SaveCurrent = function(_, cb) steps[#steps + 1] = "salva" cb() end })
+    local s = top()
+    s:RefreshApply()
+    T.eq(s.apply:GetText(), "Reconectar e aplicar")
+    left, started = 0, {}
+    s:Apply()
+    shot("reconectar-mundo-dele")
+    button(top(), "Reconectar").onclick()
+    T.eq(table.concat(steps, ", "), "salva, recomeça 0")
+    T.eq(left + #started, 0, "não é para sair do próprio servidor")
+    ENGINE.is_client, TheWorld.ismastersim = true, false
+end)
+
 -- o que o mod faz no recomeço seguinte, já conectando
 local function restart(settings)
     rawset(_G, "DST_RECONNECT_HOOKED", nil)

@@ -12,9 +12,9 @@ import { startLoop } from "./lib/bridge.mjs";
 import { TOOLS, callTool, readPrompts } from "./lib/tools.mjs";
 
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const INSTRUCTIONS = "Ponte com o jogo Don't Starve Together e os mods do jogador. Comece por ww_status. "
-    + "Antes de mexer num mod: ww_memory_list e ww_mod_structure. Edite só versões (wwb-…) ou mods locais, nunca a pasta de um mod do Workshop. "
-    + "Rode ww_mod_check antes de concluir. Regras completas: ai/RULES.md na pasta do projeto.";
+const INSTRUCTIONS = "Bridge to the game Don't Starve Together and the player's mods. Start with ww_status. "
+    + "Before touching a mod: ww_memory_list and ww_mod_structure. Edit only versions (wwb-…) or local mods, never a Workshop mod's folder. "
+    + "Run ww_mod_check before finishing. Full rules: ai/RULES.md in the project's folder.";
 
 const log = (text) => process.stderr.write(`[dst_mod_bridge] ${text}\n`);
 const send = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");

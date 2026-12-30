@@ -154,7 +154,8 @@ end
 
 function WeaverScreen:Apply()
     if self.in_world and Reconnect.can() then
-        local body = tr("Você sai e volta para este servidor, no mesmo lugar, já com os mods trocados. Leva uns 20 segundos e não passa pelo menu.")
+        local body = Reconnect.own_world() and tr("O mundo é salvo e recomeça no mesmo lugar, já com os mods trocados, sem passar pelo menu. Quem estiver com você recarrega junto.")
+            or tr("Você sai e volta para este servidor, no mesmo lugar, já com os mods trocados. Leva uns 20 segundos e não passa pelo menu.")
         if Reconnect.needs_password() then
             body = body .. " " .. tr("A senha do servidor é pedida antes.")
         end

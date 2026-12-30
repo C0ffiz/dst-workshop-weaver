@@ -1,13 +1,13 @@
 ---
-description: Lê a última medição do jogo, acha o que pesa e propõe ou faz a correção
+description: Reads the game's last measurement, finds what weighs and proposes or makes the fix
 ---
-O jogo está lento ou engasgando. Trabalhe com a medição, não com palpite.
+The game is slow or stuttering. Work with the measurement, not with a guess.
 
-1. `ww_perf`: `findings` já diz o que está fora do normal; `budget` diz se o tempo vai para o Lua (mods e regras do jogo) ou para o motor (desenho, animação, física, rede); `mods_cpu` lista o custo por mod.
-2. Motor acima de 60%: nenhum mod de Lua resolve. Olhe `entities` (o que há em volta) e `draw`, o teste que diz que tipo de objeto pesa na tela.
-3. Um mod acima do limite: `ww_mod_structure` lista os trechos que rodam muito. As receitas estão em `ai/PERFORMANCE-PLAYBOOK.md`.
-4. Mude uma coisa por vez, numa versão (`ww_branch_create`) ou num mod novo (`ww_mod_create`).
-5. Vários mods dispensáveis pesando: `ww_profile_save` sugere um conjunto mais leve, que o jogador liga e desliga quando quiser. Diga o que ele perde.
-6. Peça outra medição no mesmo lugar do mundo e compare com `ww_perf` (`before`, `after`). Sem ganho medido, desfaça.
+1. `ww_perf`: `findings` already says what is out of the ordinary; `budget` says whether the time goes to Lua (mods and game rules) or to the engine (drawing, animation, physics, network); `mods_cpu` lists the cost per mod.
+2. Engine above 60%: no Lua mod solves it. Look at `entities` (what is around) and `draw`, the test that says which type of object weighs on screen.
+3. A mod above the limit: `ww_mod_structure` lists the parts that run a lot. The recipes are in `ai/PERFORMANCE-PLAYBOOK.md`.
+4. Change one thing at a time, in a version (`ww_branch_create`) or in a new mod (`ww_mod_create`).
+5. Several dispensable mods weighing: `ww_profile_save` suggests a lighter set, which the player turns on and off whenever they want. Say what they lose.
+6. Ask for another measurement in the same place of the world and compare with `ww_perf` (`before`, `after`). Without a measured gain, undo it.
 
-Comando de console só se o jogador hospeda ou é administrador. Em servidor de outra pessoa, proponha apenas mods de cliente.
+A console command only if the player hosts or is an admin. On someone else's server, propose only client mods.

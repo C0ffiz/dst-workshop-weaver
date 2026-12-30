@@ -1,10 +1,10 @@
 ---
-description: Estuda um mod e guarda o que ele faz e como funciona
+description: Studies a mod and saves what it does and how it works
 ---
-Estude o mod {{mod}} e deixe o que aprendeu para as próximas IAs.
+Study the mod {{mod}} and leave what you learned for the next AIs.
 
-1. `ww_memory_list` e `ww_features_list`: não refaça o que já está lá.
-2. `ww_mod_structure` dá o mapa. Leia `modmain.lua` e só os arquivos que ele aponta.
-3. `ww_features_append` para cada função que o jogador percebe, com nome curto e comparável ("minimapa na tela", "luz automática"). É isso que revela mods repetidos.
-4. `ww_memory_append` para o que custou a descobrir: onde fica cada valor, o que quebra se mudar, com `arquivo.lua:linha` em `refs`.
-5. Termine com um resumo de até dez linhas para o jogador: o que faz, o que pesa, com o que pode brigar.
+1. `ww_memory_list` and `ww_features_list`: do not redo what is already there.
+2. `ww_mod_structure` gives the map. Read `modmain.lua` and only the files it points at.
+3. `ww_features_append` for each function the player notices, with a short, comparable name ("on-screen minimap", "automatic light"). That is what reveals repeated mods.
+4. `ww_memory_append` for what was costly to find out: where each value is, what breaks if it changes, with `file.lua:line` in `refs`.
+5. End with a summary of up to ten lines for the player, in their language: what it does, what weighs, what it may clash with.

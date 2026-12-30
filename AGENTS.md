@@ -1,35 +1,35 @@
 # Workshop Weaver
 
-Mod de *Don't Starve Together* que gerencia outros mods, e a ponte entre o jogo e você. Aqui você cria, conserta e otimiza mods do jogador, ou trabalha no próprio Weaver. Fale com o jogador no idioma dele, sem jargão.
+A *Don't Starve Together* mod that manages other mods, and the bridge between the game and you. Here you create, fix and optimize the player's mods, or work on the Weaver itself. Talk to the player in their own language, without jargon.
 
-## Comece
+## Start here
 
-1. `ww_status` (servidor MCP `dst_mod_bridge`): o que o jogador pediu, o que falhou e o que outras IAs já fizeram.
-   Sem MCP, o mesmo pelo terminal: `node workspace/ww.mjs call ww_status` e `node workspace/ww.mjs tools`.
-2. Antes de abrir o código de um mod: `ww_memory_list` e `ww_mod_structure`. Custam pouco e evitam refazer trabalho.
-3. Há um roteiro pronto para as tarefas comuns em `ai/prompts/`: consertar queda, unir atualização, melhorar desempenho, criar mod, conhecer mod.
+1. `ww_status` (MCP server `dst_mod_bridge`): what the player asked for, what failed and what other AIs already did.
+   Without MCP, the same from the terminal: `node workspace/ww.mjs call ww_status` and `node workspace/ww.mjs tools`.
+2. Before opening a mod's code: `ww_memory_list` and `ww_mod_structure`. They are cheap and avoid redoing work.
+3. There is a ready script for the common tasks in `ai/prompts/`: fix a crash (`consertar-queda`), merge an update (`unir-atualizacao`), improve performance (`melhorar-desempenho`), create a mod (`criar-mod`), get to know a mod (`conhecer-mod`).
 
-## Regras que protegem o jogador
+## Rules that protect the player
 
-- **Nunca edite um mod do Workshop** (`mods/workshop-*` ou a pasta do Steam): a próxima atualização apaga tudo. Crie uma versão com `ww_branch_create` e edite `mods/wwb-*`. Mod local, sem `workshop-` no nome, pode ser editado direto.
-- **Não abra os mods de `ai/excluded-mods.json`**: os autores proíbem que IAs leiam o código.
-- **Não edite `state/` à mão.** Várias IAs e o jogo gravam lá ao mesmo tempo; as ferramentas `ww_*` cuidam disso. A exceção é `state/repos/*/merge/`, onde você resolve disputas.
-- **Não ligue nem desligue mods, não inscreva no Workshop e não use console em servidor alheio** sem o jogador pedir.
-- **Rode `ww_mod_check` antes de dizer que terminou.** Ele acha os erros que mais derrubam o jogo.
+- **Never edit a Workshop mod** (`mods/workshop-*` or Steam's folder): the next update wipes everything. Create a version with `ww_branch_create` and edit `mods/wwb-*`. A local mod, without `workshop-` in its name, can be edited directly.
+- **Do not open the mods in `ai/excluded-mods.json`**: their authors forbid AIs from reading the code.
+- **Do not edit `state/` by hand.** Several AIs and the game write there at the same time; the `ww_*` tools take care of it. The exception is `state/repos/*/merge/`, where you settle conflicts.
+- **Do not turn mods on or off, subscribe on the Workshop or use the console on someone else's server** unless the player asks.
+- **Run `ww_mod_check` before saying you are done.** It finds the errors that crash the game most often.
 
-## Trabalhar junto com outras IAs
+## Working alongside other AIs
 
-- Use sempre o mesmo id em `agent` (`claude-code`, `codex`, `gemini-cli`…). Subagente: `claude-code/revisor`.
-- Assuma a tarefa (`ww_board_update`, `in_progress`) antes de começar; conclua (`done`) só depois de testar.
-- Guarde o que custou a descobrir (`ww_memory_append`) e o que o mod faz (`ww_features_append`). Corrija a sua entrada com `supersedes` e a de outra IA com `addendum_for`. Nada é apagado. Detalhes em `ai/RULES.md`.
+- Always use the same id in `agent` (`claude-code`, `codex`, `gemini-cli`…). Subagent: `claude-code/revisor`.
+- Take the task (`ww_board_update`, `in_progress`) before you start; finish it (`done`) only after testing.
+- Save what was costly to find out (`ww_memory_append`) and what the mod does (`ww_features_append`). Correct your own entry with `supersedes` and another AI's with `addendum_for`. Nothing is deleted. Details in `ai/RULES.md`.
 
-## Leia quando precisar
+## Read when you need it
 
-| Vai… | Leia |
+| You are going to… | Read |
 | --- | --- |
-| escrever Lua para o jogo | `ai/MOD-DEVELOPMENT.md` |
-| criar um mod do jogador ou ligar um mod ao outro | `docs/ECOSYSTEM.md` |
-| investigar lentidão | `ai/PERFORMANCE-PLAYBOOK.md` |
-| mudar o próprio Weaver | `docs/ARCHITECTURE.md`, `docs/BRIDGE-PROTOCOL.md`, `docs/TESTING.md` |
-| ligar outra ferramenta de IA | `docs/AI-SETUP.md` |
-| saber o que falta no projeto | `docs/ROADMAP.md` |
+| write Lua for the game | `ai/MOD-DEVELOPMENT.md` |
+| create a mod for the player or connect one mod to another | `docs/ECOSYSTEM.md` |
+| look into slowness | `ai/PERFORMANCE-PLAYBOOK.md` |
+| change the Weaver itself | `docs/ARCHITECTURE.md`, `docs/BRIDGE-PROTOCOL.md`, `docs/TESTING.md` |
+| connect another AI tool | `docs/AI-SETUP.md` |
+| know what is missing in the project | `docs/ROADMAP.md` |

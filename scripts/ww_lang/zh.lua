@@ -615,4 +615,5 @@ return {
     ["Procure no navegador: o que você assinar lá aparece aqui na lista de mods. A busca dentro do jogo vem na versão do GitHub."] = "请在浏览器中搜索：你在那里订阅的模组会出现在这里的列表中。游戏内搜索在 GitHub 版本中提供。",
     ["Workshop Weaver {1}, jogo {2}. Arquivos do Weaver: {3}"] = "Workshop Weaver {1}，游戏 {2}。Weaver 文件：{3}",
     ["Versões editadas de mods e assistentes de IA vêm na versão do GitHub: {1}"] = "模组的自定义版本和 AI 助手在 GitHub 版本中提供：{1}",
+    ["O mundo é salvo e recomeça no mesmo lugar, já com os mods trocados, sem passar pelo menu. Quem estiver com você recarrega junto."] = "世界会保存，并在同一位置重新开始，模组已更换，不经过主菜单。与你一起玩的人也会重新加载。",
 }

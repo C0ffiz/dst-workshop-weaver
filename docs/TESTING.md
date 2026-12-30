@@ -1,50 +1,55 @@
-# Testes
+# Tests
 
 ```powershell
-python tests/lua/run.py          # regras em Lua, em Lua 5.1 e LuaJIT
-python tests/game/run.py         # o mod inteiro contra os scripts reais do jogo
-node tests/node/companion.mjs    # pedidos do jogo, memória, tarefas, vários processos
-node tests/node/branches.mjs     # versões: unir, disputar, voltar, apagar
-node tests/node/mods.mjs         # análise, criação, importação, imagens, Workshop, log
-node tests/node/mcp-smoke.mjs    # servidor MCP por stdio
-node tests/node/setup.mjs        # instalador, numa pasta de usuário falsa
-node tests/motor/run.mjs         # o mod no motor de verdade, sem tela
+python tests/lua/run.py          # rules in Lua, on Lua 5.1 and LuaJIT
+python tests/game/run.py         # the whole mod against the game's real scripts
+node tests/node/companion.mjs    # the game's requests, memory, tasks, several processes
+node tests/node/branches.mjs     # versions: merge, conflict, go back, delete
+node tests/node/mods.mjs         # analysis, creation, importing, images, Workshop, log
+node tests/node/mcp-smoke.mjs    # MCP server over stdio
+node tests/node/setup.mjs        # installer, in a fake user folder
+node tests/motor/run.mjs         # the mod in the real engine, without a screen
 ```
 
-Os testes em Lua precisam do `lupa` (`python -m pip install lupa`, ou `--target <pasta>` e `WW_LUPA_DIR=<pasta>`). Os de Node não precisam de nada além do Node e do git. Todos usam pastas temporárias (o do motor também): não tocam em `state/`, nos seus mods nem nas suas ferramentas de IA.
+The Lua tests need `lupa` (`python -m pip install lupa`, or `--target <folder>` and `WW_LUPA_DIR=<folder>`). The Node ones need nothing besides Node and git. All of them use temporary folders (the engine one too): they do not touch `state/`, your mods or your AI tools.
 
-## A bancada (`tests/game`)
+## The bench (`tests/game`)
 
-Carrega os scripts de verdade do seu DST, lidos direto de `scripts.zip`, com o `strict.lua` ligado, e simula só o motor em C++. É ela que pega o tipo de erro que derrubava a primeira versão: a sintaxe estava certa e os testes com objetos falsos passavam, mas o jogo caía ao ligar o mod.
+It loads the real scripts of your DST, read straight from `scripts.zip`, with `strict.lua` on, and simulates only the C++ engine. It is what catches the kind of error that crashed the first version: the syntax was right and the tests with fake objects passed, but the game went down when the mod was turned on.
 
-`spec_ponta.lua` liga o companheiro de verdade (Node) ao jogo da bancada: cria uma versão, une uma atualização, atende um pedido e carrega os mods criados por IA. Mudou o protocolo ou o modelo de mod novo? Rode este primeiro: `python tests/game/run.py ponta`.
+`spec_ponta.lua` connects the real companion (Node) to the bench's game: it creates a version, merges an update, answers a request and loads the mods created by an AI. Changed the protocol or the template for new mods? Run this one first: `python tests/game/run.py ponta`.
 
-`spec_sessao.lua` derruba a sessão da conta Klei no meio da partida e trava a troca de mundo em tela preta (`ENGINE.account` é a conta de mentira).
+`spec_sessao.lua` drops the Klei account session in the middle of a game and hangs the change of world on a black screen (`ENGINE.account` is the fake account).
 
-`spec_cliques.lua` clica em tudo, em cada página e janela, no menu e no mundo, e confere no código compilado se todo nome usado existe. Página nova entra sozinha; só precisa de dados na tela para as linhas aparecerem.
+`spec_reconectar.lua` reconnects from someone else's server, from the caves and in the player's own world, with a password, a refusal and a wrong password. The network is fake there: it was proven in the game.
 
-`python tests/game/run.py --render <pasta>` desenha cada tela em PNG com as texturas do jogo, para ver o layout sem abrir o jogo. Precisa de Pillow (`WW_PIL_DIR`).
+`spec_cliques.lua` clicks on everything, on every page and window, in the menu and in a world, and checks in the compiled code that every name used exists. A new page goes in by itself; it only needs data on screen for the rows to show up.
 
-Um mod criado aqui também pode ser testado nela: ponha `tests/spec_*.lua` na pasta dele e rode `python tests/game/run.py --mod <pasta>`. `mods/weaver_missoes/tests` é um exemplo com HUD, mouse e mundo de mentira.
+`spec_oficina.lua` builds the copy that goes to Steam, with only the files `oficina/publicar.py` sends, and goes through it in every language. `spec_oficina_duas.lua` turns both copies on.
 
-O que ela **não** prova: física, rede, som, desempenho real, foco com controle e o comportamento do Steam (inscrição, download).
+`python tests/game/run.py --render <folder>` draws each screen as a PNG with the game's textures, to see the layout without opening the game. It needs Pillow (`WW_PIL_DIR`).
 
-## O motor (`tests/motor`)
+A mod created here can also be tested on it: put `tests/spec_*.lua` in its folder and run `python tests/game/run.py --mod <folder>`. `mods/weaver_missoes/tests` is an example with a HUD, a mouse and a fake world.
 
-O jogo vem com um servidor dedicado sem gráficos: o mesmo motor, com as mesmas regras. O teste abre um, offline e com configuração temporária, carrega o Weaver, roda `probe.lua` lá dentro e o encerra antes de criar mundo. São uns 10 segundos e 400 MB; ele se recusa a rodar com menos de 900 MB livres.
+What it does **not** prove: physics, network, sound, real performance, focus with a controller and how Steam behaves (subscribing, downloading).
 
-É a única prova de que algo grava, lê ou derruba o jogo. A bancada imita as regras medidas aqui (`tests/game/bootstrap.lua`): se uma nova versão do jogo mudar alguma, este teste acusa, e as duas mudam juntas. Para descobrir uma regra nova, escreva a pergunta em `probe.lua` e rode.
+## The engine (`tests/motor`)
 
-Não cobre tela, Steam nem o mundo.
+The game comes with a dedicated server without graphics: the same engine, with the same rules. The test opens one, offline and with a temporary configuration, loads the Weaver, runs `probe.lua` inside it and closes it before a world is created. It takes about 10 seconds and 400 MB; it refuses to run with less than 900 MB free.
 
-## No jogo
+It is the only proof that something writes, reads or crashes the game. The bench imitates the rules measured here (`tests/game/bootstrap.lua`): if a new version of the game changes one, this test complains, and the two change together. To find out a new rule, write the question in `probe.lua` and run it.
 
-A bancada não substitui isto. Depois de mudar as telas ou os ganchos:
+It does not cover the screen, Steam or the world.
 
-1. Menu > Mods > ligar Workshop Weaver > Aplicar. Se ele estiver "Travado! Desabilitado", ligue de novo: é a marca da queda anterior.
-2. O botão Workshop Weaver aparece no menu principal. Abra as sete páginas.
-3. Com o companheiro aberto, página Workshop: busque algo e abra a página no Steam. Página Mods: o ícone de pasta abre a pasta do mod. Feche o companheiro: a busca avisa e oferece o navegador.
-4. Entre num mundo. A tecla do Weaver abre e fecha, e não reage com o chat aberto.
-5. Desempenho > Medir. Termina sozinho e mostra o resultado.
-6. Com o companheiro aberto (`install-uninstall.bat`, opção 1), escreva um pedido na página Assistentes e veja em `state/shared/BOARD.md`.
-7. Se algo falhar: `node workspace/ww.mjs log`.
+## In the game
+
+The bench does not replace this. After changing the screens or the hooks:
+
+1. Menu > Mods > turn on Workshop Weaver > Apply. If it says "Crashed! Disabled", turn it on again: that is the mark of the previous crash.
+2. The Workshop Weaver button shows up in the main menu. Open the seven pages.
+3. With the companion open, Workshop page: search for something and open its page on Steam. Mods page: the folder icon opens the mod's folder. Close the companion: the search says so and offers the browser.
+4. Enter a world. The Weaver key opens and closes it, and does not react with the chat open.
+5. Performance > Measure. It ends by itself and shows the result.
+6. Turn a client mod on or off and use Reconnect and apply: on a server, from the caves, and in a world you host with and without caves.
+7. With the companion open (`install-uninstall.bat`, option 1), write a request on the Assistants page and see it in `state/shared/BOARD.md`.
+8. If something fails: `node workspace/ww.mjs log`.

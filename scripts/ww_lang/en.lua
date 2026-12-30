@@ -615,4 +615,5 @@ return {
     ["Procure no navegador: o que você assinar lá aparece aqui na lista de mods. A busca dentro do jogo vem na versão do GitHub."] = "Search in the browser: what you subscribe to there shows up here in the mod list. In-game search comes with the GitHub version.",
     ["Workshop Weaver {1}, jogo {2}. Arquivos do Weaver: {3}"] = "Workshop Weaver {1}, game {2}. Weaver files: {3}",
     ["Versões editadas de mods e assistentes de IA vêm na versão do GitHub: {1}"] = "Edited mod versions and AI assistants come with the GitHub version: {1}",
+    ["O mundo é salvo e recomeça no mesmo lugar, já com os mods trocados, sem passar pelo menu. Quem estiver com você recarrega junto."] = "The world is saved and starts again in the same place, with the mods already changed, without the menu. Anyone playing with you reloads too.",
 }

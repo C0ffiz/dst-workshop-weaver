@@ -1,33 +1,33 @@
 export const meta = {
   name: 'conhecer-mods',
-  description: 'Estuda vários mods em paralelo, registra o que cada um faz e aponta os repetidos. Aceita uma lista de pastas de mods; sem ela, estuda até 8 mods ligados que ainda não têm memória.',
-  phases: [{ title: 'Escolher' }, { title: 'Estudar' }, { title: 'Comparar' }],
+  description: 'Studies several mods in parallel, records what each one does and points out the repeated ones. Takes a list of mod folders; without it, studies up to 8 mods that are on and have no memory yet.',
+  phases: [{ title: 'Choose' }, { title: 'Study' }, { title: 'Compare' }],
 }
 
 const LIMIT = 8
 
-phase('Escolher')
+phase('Choose')
 let mods = Array.isArray(args) ? args : null
 if (!mods) {
   const pick = await agent(
-    `Use ww_mods com enabled=true e, para cada mod, ww_mod_structure (campos memory e features). Devolva as pastas de até ${LIMIT} mods ligados com memory = 0 e features = 0, começando pelos que alteram mais lugares do jogo.`,
-    { label: 'escolher', schema: { type: 'object', required: ['mods'], properties: { mods: { type: 'array', items: { type: 'string' } } } } },
+    `Use ww_mods with enabled=true and, for each mod, ww_mod_structure (the memory and features fields). Return the folders of up to ${LIMIT} mods that are on with memory = 0 and features = 0, starting with the ones that change the most places in the game.`,
+    { label: 'choose', schema: { type: 'object', required: ['mods'], properties: { mods: { type: 'array', items: { type: 'string' } } } } },
   )
   mods = pick ? pick.mods.slice(0, LIMIT) : []
 }
-if (mods.length === 0) return 'Todos os mods ligados já foram estudados.'
-log(`Estudando ${mods.length} mods`)
+if (mods.length === 0) return 'All the mods that are on have already been studied.'
+log(`Studying ${mods.length} mods`)
 
-phase('Estudar')
+phase('Study')
 const notes = await pipeline(mods, mod =>
   agent(
-    `Siga ai/prompts/conhecer-mod.md para o mod "${mod}". Nas ferramentas ww_*, use agent "claude-code/estudo". Não edite nada. Termine com até 5 linhas: o que o jogador percebe, o que pesa, com o que pode brigar.`,
+    `Follow ai/prompts/conhecer-mod.md for the mod "${mod}". In the ww_* tools, use agent "claude-code/estudo". Do not edit anything. End with up to 5 lines: what the player notices, what weighs, what it may clash with.`,
     { label: mod },
   ),
 )
 
-phase('Comparar')
+phase('Compare')
 return await agent(
-  `Use ww_features_list sem mod e leia state/shared/mods-index.json. Diga ao jogador, em português simples: quais mods fazem a mesma coisa e qual manter, e quais disputam o mesmo lugar do jogo. Não desligue nada.\n\nResumos de agora:\n${notes.map((n, i) => `## ${mods[i]}\n${n ?? '(não terminou)'}`).join('\n\n')}`,
-  { label: 'comparar' },
+  `Use ww_features_list without a mod and read state/shared/mods-index.json. Tell the player, in plain words and in their language: which mods do the same thing and which one to keep, and which ones fight over the same place in the game. Do not turn anything off.\n\nSummaries from now:\n${notes.map((n, i) => `## ${mods[i]}\n${n ?? '(did not finish)'}`).join('\n\n')}`,
+  { label: 'compare' },
 )

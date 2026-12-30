@@ -1,121 +1,121 @@
-# Escrever mods para o DST
+# Writing mods for DST
 
-Conferido nos scripts do jogo e em testes. A fonte da verdade é `data/databundles/scripts.zip` da instalação: abra ali o arquivo do componente, prefab ou tela que for usar. Não confie na memória para nome de evento, textura ou função.
+Checked in the game's scripts and by testing. The source of truth is the installation's `data/databundles/scripts.zip`: open there the file of the component, prefab or screen you are going to use. Do not trust memory for the name of an event, texture or function.
 
-## Arquivos
+## Files
 
 ```
 <mod>/
-  modinfo.lua                nome, versão, tipo, opções
-  modmain.lua                entrada; roda no menu e ao entrar num mundo
-  modworldgenmain.lua        geração de mundo (opcional)
-  modservercreationmain.lua  tela de criar mundo (opcional)
-  scripts/                   módulos (require), prefabs, componentes, widgets
+  modinfo.lua                name, version, type, options
+  modmain.lua                entry; runs in the menu and when entering a world
+  modworldgenmain.lua        world generation (optional)
+  modservercreationmain.lua  world creation screen (optional)
+  scripts/                   modules (require), prefabs, components, widgets
   images/ anim/ sound/       .tex + .xml, .zip, .fev + .fsb
 ```
 
-`ww_mod_create` gera um mod que já abre, com o essencial no lugar.
+`ww_mod_create` generates a mod that already opens, with the essentials in place.
 
-`modinfo.lua` precisa de `name`, `description`, `author`, `version`, `api_version = 10`, `dst_compatible = true` e o tipo:
+`modinfo.lua` needs `name`, `description`, `author`, `version`, `api_version = 10`, `dst_compatible = true` and the type:
 
-| Tipo | Campos | Onde funciona |
+| Type | Fields | Where it works |
 | --- | --- | --- |
-| cliente | `client_only_mod = true`, `all_clients_require_mod = false` | em qualquer servidor, só no PC de quem usa |
-| servidor | `client_only_mod = false`, `all_clients_require_mod = true` | só onde quem hospeda ligou; todos baixam |
+| client | `client_only_mod = true`, `all_clients_require_mod = false` | on any server, only on the PC of whoever uses it |
+| server | `client_only_mod = false`, `all_clients_require_mod = true` | only where the host turned it on; everyone downloads it |
 
-`priority` maior carrega antes. `mod_dependencies` lista outros mods (`{ workshop = "workshop-123" }`); o jogo só resolve isso sozinho para mods de servidor.
+A higher `priority` loads first. `mod_dependencies` lists other mods (`{ workshop = "workshop-123" }`); the game only sorts this out by itself for server mods.
 
-## Os dois ambientes (o erro mais comum)
+## The two environments (the most common error)
 
-| | `modmain.lua` e `modimport` | arquivo carregado com `require` |
+| | `modmain.lua` and `modimport` | file loaded with `require` |
 | --- | --- | --- |
-| Globais do jogo | `GLOBAL.TheWorld` | `TheWorld` |
-| `GLOBAL` | existe | **não existe, e ler derruba o jogo** |
-| `pcall`, `os`, `io`, `tonumber`, `setmetatable`, `rawget` | `GLOBAL.pcall`… | direto |
-| `AddPrefabPostInit`, `GetModConfigData`… | direto | não existem; receba por parâmetro |
+| Game globals | `GLOBAL.TheWorld` | `TheWorld` |
+| `GLOBAL` | exists | **does not exist, and reading it crashes the game** |
+| `pcall`, `os`, `io`, `tonumber`, `setmetatable`, `rawget` | `GLOBAL.pcall`… | directly |
+| `AddPrefabPostInit`, `GetModConfigData`… | directly | do not exist; take them as parameters |
 
-Fora do `modmain`, o jogo usa `strict.lua`: ler uma global que não foi declarada é erro fatal. Para testar se existe, `rawget(_G, "TheWorld")`. Foi esse o defeito que derrubava o jogo ao ligar a primeira versão do Weaver.
+Outside `modmain`, the game uses `strict.lua`: reading a global that was not declared is a fatal error. To test whether it exists, `rawget(_G, "TheWorld")`. This was the defect that crashed the game when the first version of the Weaver was turned on.
 
 ```lua
 -- modmain.lua
 AddClassPostConstruct("widgets/controls", function(self)
-    local Panel = require("widgets/meu_painel")   -- <mod>/scripts/widgets/meu_painel.lua
-    self.meu_painel = self:AddChild(Panel(self.owner))
+    local Panel = require("widgets/my_panel")   -- <mod>/scripts/widgets/my_panel.lua
+    self.my_panel = self:AddChild(Panel(self.owner))
 end)
 ```
 
-Dois mods com `scripts/widgets/painel.lua` brigam pelo mesmo nome de `require`: use um prefixo seu.
+Two mods with `scripts/widgets/panel.lua` fight over the same `require` name: use a prefix of your own.
 
-## Mudar o jogo sem atropelar os outros mods
+## Changing the game without running over the other mods
 
-Da melhor para a pior opção:
+From the best option to the worst:
 
-1. Escutar um evento: `inst:ListenForEvent("onhitother", fn)`.
+1. Listen to an event: `inst:ListenForEvent("onhitother", fn)`.
 2. Post init: `AddPrefabPostInit("torch", fn)`, `AddComponentPostInit("combat", fn)`, `AddClassPostConstruct("widgets/controls", fn)`, `AddPlayerPostInit(fn)`, `AddStategraphPostInit`, `AddBrainPostInit`.
-3. Embrulhar uma função, chamando a original e devolvendo **tudo** o que ela devolve:
+3. Wrap a function, calling the original and returning **everything** it returns:
    ```lua
    local old = self.OnUpdate
    function self:OnUpdate(...)
-       antes(self)
+       before(self)
        return old(self, ...)
    end
    ```
-4. Copiar um arquivo do jogo para `scripts/` do mod: troca o arquivo inteiro, quebra a cada atualização e apaga o que outro mod fez. Evite.
+4. Copy a game file into the mod's `scripts/`: it replaces the whole file, breaks on every update and wipes out what another mod did. Avoid it.
 
-`ww_mod_structure` mostra quais destes um mod usa. `state/shared/mods-index.json` mostra quem mais mexe no mesmo lugar.
+`ww_mod_structure` shows which of these a mod uses. `state/shared/mods-index.json` shows who else touches the same place.
 
-## Cliente e servidor
+## Client and server
 
-- Num prefab, tudo antes de `if not TheWorld.ismastersim then return inst end` roda nos dois lados. Componentes de servidor não existem no cliente: use `inst.replica.<componente>` e confira se é `nil`.
-- `ThePlayer` é `nil` no menu e nos primeiros quadros do mundo.
-- Um mod de cliente só enxerga o que o servidor manda: não vê o conteúdo de um baú fechado.
-- Ação no mundo passa por RPC: `AddModRPCHandler` e `SendModRPCToServer`. O servidor precisa conferir distância e dono, porque o cliente pode mentir.
+- In a prefab, everything before `if not TheWorld.ismastersim then return inst end` runs on both sides. Server components do not exist on the client: use `inst.replica.<component>` and check whether it is `nil`.
+- `ThePlayer` is `nil` in the menu and in the first frames of the world.
+- A client mod only sees what the server sends: it does not see what is inside a closed chest.
+- An action in the world goes through RPC: `AddModRPCHandler` and `SendModRPCToServer`. The server needs to check distance and owner, because the client can lie.
 
 ## Interface
 
-- Telas: `Screen` com `TEMPLATES` de `widgets/redux/templates` (`RectangleWindow`, `StandardButton`, `ScrollingGrid`).
-- HUD: `AddClassPostConstruct("widgets/controls", …)`. Âncoras `ANCHOR_*` e `SCALEMODE_PROPORTIONAL`, para acompanhar a resolução.
-- Tecla: `TheInput:AddKeyUpHandler(KEY_F8, fn)`. Antes de agir, ignore se `ThePlayer.HUD:HasInputFocus()` (chat ou console aberto).
-- Imagem: `ww_make_tex` converte PNG para `.tex` + `.xml`. Lados em potência de 2. Um `.tex` com a plataforma errada no cabeçalho **fecha o jogo sem erro de Lua** (`Assert failure 'Platform() == PLATFORM_OPENGL'`), e o ícone de um mod desligado já basta: a tela de Mods carrega todos. O certo é 0.
-- Emoji aparece como quadrado vermelho: as fontes do jogo não têm.
+- Screens: `Screen` with `TEMPLATES` from `widgets/redux/templates` (`RectangleWindow`, `StandardButton`, `ScrollingGrid`).
+- HUD: `AddClassPostConstruct("widgets/controls", …)`. `ANCHOR_*` anchors and `SCALEMODE_PROPORTIONAL`, to follow the resolution.
+- Key: `TheInput:AddKeyUpHandler(KEY_F8, fn)`. Before acting, ignore it if `ThePlayer.HUD:HasInputFocus()` (chat or console open).
+- Image: `ww_make_tex` converts PNG to `.tex` + `.xml`. Sides in powers of 2. A `.tex` with the wrong platform in its header **closes the game without a Lua error** (`Assert failure 'Platform() == PLATFORM_OPENGL'`), and the icon of a mod that is off is enough: the Mods screen loads them all. The right value is 0.
+- Emoji show up as a red square: the game's fonts do not have them.
 
-## Lua no Windows
+## Lua on Windows
 
-- Lua 5.1: sem `goto`, sem `//`, sem operadores de bits, sem inteiros de 64 bits.
-- `string.lower`, `string.upper`, `%w`, `%a`, `%d`, `%s` e `%c` seguem o idioma do Windows e quebram acentos e chinês em UTF-8. Use classes explícitas: `[A-Za-z0-9]`, `[0-9]`.
-- `modinfo.lua` roda quase sem nada: não há `ipairs`, `pairs` nem `string`. Use `for i = 1, #t` e concatenação.
-- `local lista = Lista(function() lista:Set() end)` fecha o jogo ao clicar: dentro da função, `lista` ainda não é a variável local. Separe: `local lista` numa linha, `lista = Lista(...)` na outra. O `ww_mod_check` acusa.
-- `json.encode` transforma tabela vazia em `[]`.
-- Texto vindo de fora (nome de jogador, nome de mod) pode ter `%`: escape antes de usar em `gsub` ou `string.format`.
+- Lua 5.1: no `goto`, no `//`, no bit operators, no 64-bit integers.
+- `string.lower`, `string.upper`, `%w`, `%a`, `%d`, `%s` and `%c` follow Windows' language and break accents and Chinese in UTF-8. Use explicit classes: `[A-Za-z0-9]`, `[0-9]`.
+- `modinfo.lua` runs with almost nothing: there is no `ipairs`, `pairs` or `string`. Use `for i = 1, #t` and concatenation.
+- `local list = List(function() list:Set() end)` closes the game when clicked: inside the function, `list` is not the local variable yet. Split it: `local list` on one line, `list = List(...)` on the next. `ww_mod_check` points it out.
+- `json.encode` turns an empty table into `[]`.
+- Text from outside (a player's name, a mod's name) can contain `%`: escape it before using it in `gsub` or `string.format`.
 
-## Guardar dados
+## Saving data
 
-O motor não deixa um mod gravar onde quiser. Medido no jogo (versão 768999):
+The engine does not let a mod write wherever it wants. Measured in the game (version 768999):
 
 | | |
 | --- | --- |
-| Ler | qualquer arquivo: `io.open("../mods/<mod>/arquivo.json", "rb")` |
-| Gravar | só `io.open("unsafedata/nome.json", "w")`. O modo é `"w"` exato, sem subpasta, terminando em `.json`, `.txt` ou `.xml` |
-| Fora disso | volta `nil` com "No such file or directory", ou erro `invalid filepath`. **Nada aparece no log** |
-| `"a"` | abre se o arquivo existe, mas não escreve. Leia tudo e grave de novo |
-| `os.rename`, `os.remove`, `os.execute`, `os.getenv`, `io.popen` | não existem |
-| `arquivo:seek()` | **fecha o jogo** |
+| Reading | any file: `io.open("../mods/<mod>/file.json", "rb")` |
+| Writing | only `io.open("unsafedata/name.json", "w")`. The mode is exactly `"w"`, no subfolder, ending in `.json`, `.txt` or `.xml` |
+| Anything else | returns `nil` with "No such file or directory", or the error `invalid filepath`. **Nothing shows up in the log** |
+| `"a"` | opens if the file exists, but does not write. Read it all and write it again |
+| `os.rename`, `os.remove`, `os.execute`, `os.getenv`, `io.popen` | do not exist |
+| `file:seek()` | **closes the game** |
 
-`unsafedata/` fica em `Documentos/Klei/DoNotStarveTogether/<conta>/client_save/`. Para poucos dados, `TheSim:SetPersistentString("nome", texto, false, cb)` e `GetPersistentString` fazem o mesmo em `client_save/`. Confira sempre o retorno e avise quando não gravar.
+`unsafedata/` is in `Documents/Klei/DoNotStarveTogether/<account>/client_save/`. For small amounts of data, `TheSim:SetPersistentString("name", text, false, cb)` and `GetPersistentString` do the same in `client_save/`. Always check the return value and say so when it does not write.
 
-## Internet e outros programas
+## Internet and other programs
 
-- `TheSim:QueryServer` só aceita endereços da Klei e deste computador (`127.0.0.1`, `localhost`). Em qualquer outro, a função de resposta **nunca é chamada**: ponha sempre um prazo.
-- `VisitURL` abre só `http://` e `https://`, no navegador. Não há como abrir uma pasta ou um programa.
-- Precisa de algo de fora? Peça ao companheiro do Weaver (`docs/BRIDGE-PROTOCOL.md`), como faz `scripts/ww_workshop.lua`.
+- `TheSim:QueryServer` only accepts Klei's addresses and this computer (`127.0.0.1`, `localhost`). For any other, the callback is **never called**: always set a deadline.
+- `VisitURL` only opens `http://` and `https://`, in the browser. There is no way to open a folder or a program.
+- Need something from outside? Ask the Weaver's companion (`docs/BRIDGE-PROTOCOL.md`), as `scripts/ww_workshop.lua` does.
 
-## Testar
+## Testing
 
-0. Regras e telas: `python tests/game/run.py --mod <mod>` roda `<mod>/tests/spec_*.lua` contra os scripts reais do jogo e, com `--render`, desenha as telas.
-1. `ww_mod_check <mod>`: acha `GLOBAL` no lugar errado, nome que não existe no `modmain` e `modinfo` incompleto. Não compila o Lua.
-2. No jogo, com o jogador: ligar o mod em Weaver > Mods e entrar num mundo. `ww_game_errors` lê o log e aponta o mod.
-3. Com "Deixar a IA rodar código no jogo" ligado em Ajustes, `ww_game_exec` responde na hora: `return ThePlayer.prefab`.
+0. Rules and screens: `python tests/game/run.py --mod <mod>` runs `<mod>/tests/spec_*.lua` against the game's real scripts and, with `--render`, draws the screens.
+1. `ww_mod_check <mod>`: finds `GLOBAL` in the wrong place, a name that does not exist in `modmain` and an incomplete `modinfo`. It does not compile the Lua.
+2. In the game, with the player: turn the mod on in Weaver > Mods and enter a world. `ww_game_errors` reads the log and points at the mod.
+3. With "Let the AI run code in the game" on in Settings, `ww_game_exec` answers right away: `return ThePlayer.prefab`.
 
-Mod de servidor, ou parte sem tela: o servidor dedicado que vem com o jogo roda o motor de verdade em 10 segundos. `tests/motor/run.mjs` mostra como.
+A server mod, or a part without a screen: the dedicated server that comes with the game runs the real engine in 10 seconds. `tests/motor/run.mjs` shows how.
 
-Não há como garantir que um mod funciona só lendo o código. Se não testou no jogo, diga.
+There is no way to guarantee that a mod works just by reading the code. If you did not test it in the game, say so.

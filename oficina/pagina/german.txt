@@ -5,7 +5,7 @@ Workshop Weaver
 Nur Client: läuft auf deinem Computer und auf jedem Server, der Client-Mods erlaubt. Sonst braucht sie niemand.
 
 [h1]Mods mitten im Spiel wechseln[/h1]
-Du spielst auf einem fremden Server und willst eine Mod ein- oder ausschalten? Mach es gleich dort und klicke auf [b]Neu verbinden[/b]. Du gehst hinaus und kommst mit den geänderten Mods an dieselbe Stelle zurück, in etwa 20 Sekunden und ohne das Hauptmenü. Das klappt auch in den Höhlen. Hat der Server ein Passwort, fragt das Spiel erneut danach; der Weaver speichert es nie.
+Du spielst auf einem fremden Server und willst eine Mod ein- oder ausschalten? Mach es gleich dort und klicke auf [b]Neu verbinden[/b]. Du gehst hinaus und kommst mit den geänderten Mods an dieselbe Stelle zurück, in etwa 20 Sekunden und ohne das Hauptmenü. Das klappt auch in den Höhlen und in den Welten, die du hostest. Hat der Server ein Passwort, fragt das Spiel erneut danach; der Weaver speichert es nie.
 
 [h1]Was sie macht[/h1]
 [list]
@@ -23,5 +23,5 @@ Du spielst auf einem fremden Server und willst eine Mod ein- oder ausschalten? M
 [list]
 [*]Server-Mods werden pro Welt eingeschaltet, in den Welten, die du hostest. Auf fremden Servern ändern sich nur deine eigenen Client-Mods.
 [*]Deine Listen, Profile und Messungen bleiben auf deinem Computer.
-[*]Die [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub-Version[/url] bringt zusätzlich die Workshop-Suche im Spiel, eigene Versionen von Mods und KI-Assistenten, mit einem kleinen Programm, das außerhalb des Spiels läuft. Ihre Dokumentation ist auf Portugiesisch. Sind beide installiert, arbeitet nur die von GitHub.
+[*]Die [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub-Version[/url] bringt zusätzlich die Workshop-Suche im Spiel, eigene Versionen von Mods und KI-Assistenten, mit einem kleinen Programm, das außerhalb des Spiels läuft. Sind beide installiert, arbeitet nur die von GitHub.
 [/list]

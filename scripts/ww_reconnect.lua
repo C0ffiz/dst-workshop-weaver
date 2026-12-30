@@ -12,6 +12,12 @@
 --   guardado pela sessão da superfície, que o jogo informa também nas cavernas. A senha nunca: ela
 --   só passa do teclado para o jogo, como na janela dele, e some no recomeço seguinte.
 -- * No meio da partida o c_connect recusa; ele só vale no menu.
+--
+-- No mundo que o próprio jogador hospeda:
+-- * Com cavernas, a superfície e as cavernas são dois programas à parte, que continuam ligados enquanto
+--   o jogo estiver aberto. Sair e entrar funciona igual, pelo endereço deste computador. A senha é a que
+--   ele pôs ao criar o mundo: o jogo a usa sozinho ao hospedar, e aqui também.
+-- * Sem cavernas, o jogo é o servidor: salva e recomeça do ponto salvo, como o "voltar no tempo" dele.
 
 local U = require("ww_util")
 local G = require("ww_g")
@@ -75,9 +81,9 @@ local function same(a, b)
     return a ~= nil and a.ip == b.ip and a.port == b.port and a.net == b.net and a.pass == b.pass
 end
 
--- o servidor em que o jogador está, ou nil se não dá para saber (ou se o mundo é dele)
+-- o servidor em que o jogador está, ou nil se não dá para saber (ou se o jogo dele é o servidor)
 function M.address()
-    if G.call("TheNet", "GetIsClient") ~= true or G.call("TheNet", "GetIsHosting") == true then
+    if G.call("TheNet", "GetIsClient") ~= true then
         return nil
     end
     local id, surface = session()
@@ -87,7 +93,10 @@ function M.address()
     read() -- o Otimizador do Servidor também anota
     local l = G.call("TheNet", "GetServerListing")
     local found
-    if surface and valid(l) then
+    if G.call("TheNet", "GetIsHosting") == true then
+        -- o mundo dele, com cavernas. A porta é a que o jogo usa em servercreationscreen.lua
+        found = { ip = G.get("DEFAULT_JOIN_IP") or "127.0.0.1", port = 10999, net = "", pass = known[id] ~= nil and known[id].pass == true }
+    elseif surface and valid(l) then
         found = { ip = l.ip, port = l.port, net = l.steamnat == true and l.steamnatstr or "" }
     elseif pending ~= nil and os.time() - (pending.at or 0) < FRESH and (not valid(l) or l.ip == pending.ip) then
         found = { ip = pending.ip, port = pending.port, net = pending.net or "", pass = pending.pass }
@@ -105,12 +114,38 @@ function M.address()
     return known[id]
 end
 
+-- o jogo dele é o servidor: um mundo hospedado sem cavernas
+function M.own_world()
+    local world = G.get("TheWorld")
+    return world ~= nil and world.ismastersim == true and G.call("TheNet", "IsDedicated") ~= true and G.get("ShardGameIndex") ~= nil
+end
+
 function M.can()
-    return G.get("StartNextInstance") ~= nil and G.get("RESET_ACTION") ~= nil and G.get("staticScheduler") ~= nil and M.address() ~= nil
+    return M.own_world() or G.get("StartNextInstance") ~= nil and G.get("RESET_ACTION") ~= nil and G.get("staticScheduler") ~= nil and M.address() ~= nil
+end
+
+-- a senha do mundo que ele hospeda, lida de onde o jogo a guarda; nil se o mundo não é dele ou não foi achado
+local function own_password()
+    if G.call("TheNet", "GetIsHosting") ~= true then
+        return nil
+    end
+    local id, index, found = session(), G.get("ShardSaveGameIndex"), nil
+    pcall(function()
+        for slot in pairs(sim():GetSaveFiles()) do -- num mundo, a lista de mundos do jogo (index.slots) vem vazia
+            local shard = index:GetShardIndex(slot, "Master")
+            if shard ~= nil and shard:GetSession() == id then
+                found = shard:GetServerData().password or ""
+            end
+        end
+    end)
+    return found
 end
 
 -- nas cavernas o jogo sempre diz que tem senha (a interna delas): vale o que se viu na superfície
 function M.needs_password()
+    if M.own_world() or own_password() ~= nil then
+        return false
+    end
     local _, surface = session()
     if surface then
         return G.call("TheNet", "GetServerHasPassword") == true
@@ -183,6 +218,15 @@ end
 
 -- Pede a senha antes de sair: quem cancelar continua no mundo. before(continuar) grava o que faltar.
 function M.start(before)
+    if M.own_world() then
+        local function again()
+            G.get("ShardGameIndex"):SaveCurrent(function()
+                G.get("TheNet"):SendWorldRollbackRequestToServer(0) -- 0 = o que acabou de ser salvo
+            end)
+        end
+        if before ~= nil then before(again) else again() end
+        return true
+    end
     local to = M.address()
     if to == nil then
         return false
@@ -197,7 +241,7 @@ function M.start(before)
     if M.needs_password() then
         M.ask_password(go)
     else
-        go("")
+        go(own_password() or "")
     end
     return true
 end

@@ -5,7 +5,7 @@ Workshop Weaver
 Solo de cliente: funciona en tu ordenador y en cualquier servidor que admita mods de cliente. Nadie más lo necesita.
 
 [h1]Cambiar mods en mitad de la partida[/h1]
-¿Estás en el servidor de alguien y quieres activar o desactivar un mod? Hazlo ahí mismo y pulsa [b]Reconectar y aplicar[/b]. Sales y vuelves al mismo sitio con los mods ya cambiados, en unos 20 segundos y sin pasar por el menú. También funciona en las cuevas. Si el servidor tiene contraseña, el juego la pide otra vez; el Weaver nunca la guarda.
+¿Estás en el servidor de alguien y quieres activar o desactivar un mod? Hazlo ahí mismo y pulsa [b]Reconectar y aplicar[/b]. Sales y vuelves al mismo sitio con los mods ya cambiados, en unos 20 segundos y sin pasar por el menú. También funciona en las cuevas y en los mundos que alojas. Si el servidor tiene contraseña, el juego la pide otra vez; el Weaver nunca la guarda.
 
 [h1]Qué hace[/h1]
 [list]
@@ -23,5 +23,5 @@ Con el botón del menú principal, desde el menú de pausa o con la tecla [b]\[/
 [list]
 [*]Los mods de servidor se activan por mundo, en los mundos que tú alojas. En el servidor de otros solo cambian tus mods de cliente.
 [*]Tus listas, perfiles y mediciones se quedan en tu ordenador.
-[*]La [url=https://github.com/C0ffiz/dst-workshop-weaver]versión de GitHub[/url] añade la búsqueda del Workshop dentro del juego, tus propias versiones de un mod y asistentes de IA, con un pequeño programa que funciona fuera del juego. Su documentación está en portugués. Con las dos instaladas, solo trabaja la de GitHub.
+[*]La [url=https://github.com/C0ffiz/dst-workshop-weaver]versión de GitHub[/url] añade la búsqueda del Workshop dentro del juego, tus propias versiones de un mod y asistentes de IA, con un pequeño programa que funciona fuera del juego. Con las dos instaladas, solo trabaja la de GitHub.
 [/list]

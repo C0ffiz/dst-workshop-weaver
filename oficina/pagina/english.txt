@@ -5,7 +5,7 @@ Workshop Weaver
 Client only: it runs on your computer and works on any server that allows client mods. Nobody else needs it.
 
 [h1]Change mods in the middle of a game[/h1]
-Playing on someone's server and want to turn a mod on or off? Do it right there and click [b]Reconnect and apply[/b]. You leave and come back to the same place with the mods already changed, in about 20 seconds and without the main menu. It works from the caves too. If the server has a password, the game asks for it again; the Weaver never saves it.
+Playing on someone's server and want to turn a mod on or off? Do it right there and click [b]Reconnect and apply[/b]. You leave and come back to the same place with the mods already changed, in about 20 seconds and without the main menu. It works from the caves too, and in the worlds you host. If the server has a password, the game asks for it again; the Weaver never saves it.
 
 [h1]What it does[/h1]
 [list]
@@ -23,5 +23,5 @@ By the button in the main menu, by the pause menu, or with the [b]\[/b] key, whi
 [list]
 [*]Server mods are turned on per world, in the worlds you host. On someone else's server, only your own client mods change.
 [*]Your lists, profiles and measurements stay on your computer.
-[*]The [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub version[/url] adds Workshop search inside the game, your own edited versions of mods, and AI assistants, with a small program that runs outside the game. Its documentation is in Portuguese. With both installed, only the GitHub one works.
+[*]The [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub version[/url] adds Workshop search inside the game, your own edited versions of mods, and AI assistants, with a small program that runs outside the game. With both installed, only the GitHub one works.
 [/list]

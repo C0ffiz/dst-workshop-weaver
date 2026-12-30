@@ -1,3 +1,3 @@
-# Rodar Lua no jogo
+# Running Lua in the game
 
-Por aqui uma IA manda um trecho de Lua para o jogo aberto e recebe o resultado (`ww_game_exec`). Vem desligado. Só o jogador liga, em Weaver > Ajustes, e vale o mesmo cuidado do console do jogo: ligue enquanto trabalha com uma IA em que confia.
+Through here an AI sends a piece of Lua to the open game and gets the result (`ww_game_exec`). It comes turned off. Only the player turns it on, in Weaver > Settings, and the same care as with the game's console applies: turn it on while you work with an AI you trust.

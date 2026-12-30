@@ -1,7 +1,7 @@
-# Seus dados
+# Your data
 
-Aqui ficam as tarefas, a memória das IAs, o histórico das versões editadas e o que foi descoberto sobre cada mod. É tudo criado pelo uso, fica só neste computador e não vai para o GitHub.
+Here are the tasks, the AIs' memory, the history of the edited versions and what was found out about each mod. It is all created by use, stays only on this computer and does not go to GitHub.
 
-O que o jogo grava (organização, perfis, ajustes, medições e quedas) fica em outro lugar, porque ele só deixa um mod gravar ali: `Documentos/Klei/DoNotStarveTogether/<sua conta>/client_save/unsafedata/`, nos arquivos que começam com `weaver.`.
+What the game writes (organization, profiles, settings, measurements and crashes) is somewhere else, because it only lets a mod write there: `Documents/Klei/DoNotStarveTogether/<your account>/client_save/unsafedata/`, in the files that start with `weaver.`.
 
-Apagar qualquer um dos dois zera aquela parte; o mod continua funcionando. Não edite à mão enquanto o jogo ou o companheiro estiverem abertos. O que é cada arquivo: `docs/BRIDGE-PROTOCOL.md`.
+Deleting either of the two resets that part; the mod keeps working. Do not edit them by hand while the game or the companion are open. What each file is: `docs/BRIDGE-PROTOCOL.md`.

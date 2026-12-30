@@ -5,7 +5,7 @@ Workshop Weaver
 Tylko klient: działa na twoim komputerze i na każdym serwerze, który pozwala na mody klienta. Nikt inny go nie potrzebuje.
 
 [h1]Zmiana modów w trakcie gry[/h1]
-Grasz na czyimś serwerze i chcesz włączyć lub wyłączyć mod? Zrób to na miejscu i kliknij [b]Połącz i zastosuj[/b]. Wychodzisz i wracasz w to samo miejsce ze zmienionymi modami, w około 20 sekund i bez menu głównego. Działa też z jaskiń. Jeśli serwer ma hasło, gra zapyta o nie ponownie; Weaver nigdy go nie zapisuje.
+Grasz na czyimś serwerze i chcesz włączyć lub wyłączyć mod? Zrób to na miejscu i kliknij [b]Połącz i zastosuj[/b]. Wychodzisz i wracasz w to samo miejsce ze zmienionymi modami, w około 20 sekund i bez menu głównego. Działa też z jaskiń i w światach, które hostujesz. Jeśli serwer ma hasło, gra zapyta o nie ponownie; Weaver nigdy go nie zapisuje.
 
 [h1]Co robi[/h1]
 [list]
@@ -23,5 +23,5 @@ Przyciskiem w menu głównym, z menu pauzy albo klawiszem [b]\[/b], który możn
 [list]
 [*]Mody serwera włącza się osobno dla każdego świata, który hostujesz. Na cudzym serwerze zmieniają się tylko twoje mody klienta.
 [*]Twoje listy, profile i pomiary zostają na twoim komputerze.
-[*][url=https://github.com/C0ffiz/dst-workshop-weaver]Wersja z GitHuba[/url] dodaje wyszukiwanie Warsztatu w grze, własne wersje modów i asystentów AI, z małym programem działającym poza grą. Jej dokumentacja jest po portugalsku. Gdy masz obie, działa tylko ta z GitHuba.
+[*][url=https://github.com/C0ffiz/dst-workshop-weaver]Wersja z GitHuba[/url] dodaje wyszukiwanie Warsztatu w grze, własne wersje modów i asystentów AI, z małym programem działającym poza grą. Gdy masz obie, działa tylko ta z GitHuba.
 [/list]

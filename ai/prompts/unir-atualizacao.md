@@ -1,13 +1,13 @@
 ---
-description: Une a atualização do Workshop na versão editada de um mod
+description: Merges the Workshop update into the edited version of a mod
 ---
-O original de um mod foi atualizado e a versão do jogador precisa receber as novidades sem perder o que ele mudou.
+A mod's original was updated and the player's version needs to get the news without losing what they changed.
 
-1. `ww_branches`: escolha as que estão em `ready` ou `conflict`.
-2. `ww_branch_diff` mostra o que o jogador mudou. Entenda a intenção de cada mudança antes de unir.
-3. Em `ready`: `ww_branch_merge`. Sem disputa, termina aqui.
-4. Em `conflict`: os arquivos estão em `state/repos/<versão>/merge/`. Edite cada um até não sobrar marcador. Mantenha a intenção do jogador sobre o código novo do autor; se o autor já resolveu a mesma coisa, fique com a dele e conte ao jogador. Um arquivo `.original-novo` ao lado é o do autor, quando não dá para misturar (imagem, som).
-5. `ww_branch_resolve`, depois `ww_mod_check` na versão.
-6. `ww_message_player` com uma frase: o que entrou e o que mudou no que ele tinha.
+1. `ww_branches`: choose the ones in `ready` or `conflict`.
+2. `ww_branch_diff` shows what the player changed. Understand the intent of each change before merging.
+3. In `ready`: `ww_branch_merge`. Without conflicts, it ends here.
+4. In `conflict`: the files are in `state/repos/<version>/merge/`. Edit each one until no marker is left. Keep the player's intent on top of the author's new code; if the author already solved the same thing, take theirs and tell the player. An `.original-novo` file next to it is the author's, when it cannot be mixed (image, sound).
+5. `ww_branch_resolve`, then `ww_mod_check` on the version.
+6. `ww_message_player` with one sentence: what came in and what changed in what they had.
 
-Se ficou pior, `ww_branch_log` e `ww_branch_restore` voltam ao ponto anterior.
+If it got worse, `ww_branch_log` and `ww_branch_restore` go back to the previous point.

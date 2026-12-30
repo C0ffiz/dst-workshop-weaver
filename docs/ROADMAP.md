@@ -1,37 +1,38 @@
-# Situação do projeto
+# Project status
 
-Atualizado em 2026-12-30, versão 0.3.0. Quem continuar deve atualizar este arquivo.
+Updated on 2026-12-30, version 0.3.1. Whoever continues should update this file.
 
-## Pronto e testado fora do jogo
+## Done and tested outside the game
 
-- Gerenciar mods: ligar, desligar, configurar, dependências, etiquetas, grupos (ligar e desligar inteiros), perfis com volta ao anterior, favoritos, ordem, busca; cliente e servidor separados.
-- Workshop: buscar, instalar, atualizar, atualizar sozinho (opcional).
-- Versões editadas de mods com união de atualizações, mudanças linha a linha e pontos de retorno, tudo pela tela.
-- Interface nos 11 idiomas do jogo, seguindo o dele; inglês para os demais.
-- Setas e controle alcançam tudo o que o mouse alcança.
-- Desempenho: por fase, por mod, por tipo de objeto, teste de desenho, comparação.
-- Quedas: registro, culpado provável, desligar só ele; conflitos e mods repetidos.
-- IA: 38 ferramentas por MCP ou terminal, tarefas, memória compartilhada, avisos na tela do jogo, execução de Lua autorizada pelo jogador.
-- Criar, importar e conferir mods; PNG para `.tex`.
-- Instalador que desfaz só o que fez.
-- Reconectar e aplicar: trocar mods no meio da partida. Provado no jogo em 30/12/2026, num servidor de teste com senha e num servidor de verdade, na superfície e nas cavernas.
-- Cópia para a Oficina da Steam, com página em 12 idiomas (`oficina/`), publicada em 30/12/2026: item 3866393074.
+- Managing mods: turning on and off, configuring, dependencies, tags, groups (turned on and off as a whole), profiles that can go back to the previous one, favorites, order, search; client and server apart.
+- Workshop: search, install, update, update automatically (optional).
+- Edited versions of mods with merging of updates, line-by-line changes and points to go back to, all from the screen.
+- Interface in the game's 11 languages, following the game's; English for the others.
+- Arrows and controller reach everything the mouse reaches.
+- Performance: by phase, by mod, by type of object, drawing test, comparison.
+- Crashes: record, likely culprit, turning off only that one; conflicts and repeated mods.
+- AI: 38 tools over MCP or terminal, tasks, shared memory, notices on the game's screen, running Lua when the player allows it.
+- Creating, importing and checking mods; PNG to `.tex`.
+- An installer that undoes only what it did.
+- Reconnect and apply: changing mods in the middle of a game. Proven in the game on 2026-12-30, on a test server with a password and on a real server, on the surface and in the caves.
+- Steam Workshop copy, with a page in 12 languages (`oficina/`), published on 2026-12-30: item 3866393074.
 
-## Falta verificar no jogo de verdade
+## Still to be checked in the real game
 
-Já visto no cliente (23/12/2026): carrega com outros 46 mods, a tela de Mods abre, mede dentro de um mundo e grava. Gravar, ler e medir também estão provados no motor (`tests/motor`). Falta olhar, com a lista de `docs/TESTING.md`:
+Already seen on the client (2026-12-23): it loads with 46 other mods, the Mods screen opens, it measures inside a world and saves. Writing, reading and measuring are also proven in the engine (`tests/motor`). Still to be looked at, with the list in `docs/TESTING.md`:
 
-- cada página, por alguém;
-- navegação com um controle de verdade;
-- inscrição e download pelo Steam;
-- o jogo reconhecer uma versão recém-criada sem reabrir;
-- custo da medição em mundo grande;
-- a conta de tempo por mod quando um embrulha o outro.
+- each page, by someone;
+- navigation with a real controller;
+- subscribing and downloading through Steam;
+- the game recognizing a newly created version without reopening;
+- the cost of measuring in a large world;
+- the time per mod when one wraps another;
+- Reconnect and apply while on a boat.
 
-## Ecossistema
+## Ecosystem
 
-Os mods feitos com o Weaver conversam entre si: `docs/ECOSYSTEM.md` tem a porta, os serviços e os próximos passos. O primeiro é `mods/weaver_missoes` (fora deste repositório), no lugar do DST Memorandum.
+The mods made with the Weaver talk to each other: `docs/ECOSYSTEM.md` has the door, the services and the next steps. The first one is `mods/weaver_missoes` (outside this repository), in place of DST Memorandum.
 
-## Ideias para depois
+## Ideas for later
 
-- Mostrar no jogo as notas de atualização que o autor escreve no Workshop.
+- Showing in the game the change notes the author writes on the Workshop.

@@ -615,4 +615,5 @@ return {
     ["Procure no navegador: o que você assinar lá aparece aqui na lista de mods. A busca dentro do jogo vem na versão do GitHub."] = "Cherchez dans le navigateur : ce à quoi vous vous abonnez apparaît ici dans la liste des mods. La recherche en jeu vient avec la version GitHub.",
     ["Workshop Weaver {1}, jogo {2}. Arquivos do Weaver: {3}"] = "Workshop Weaver {1}, jeu {2}. Fichiers du Weaver : {3}",
     ["Versões editadas de mods e assistentes de IA vêm na versão do GitHub: {1}"] = "Les versions modifiées de mods et les assistants IA viennent avec la version GitHub : {1}",
+    ["O mundo é salvo e recomeça no mesmo lugar, já com os mods trocados, sem passar pelo menu. Quem estiver com você recarrega junto."] = "Le monde est sauvegardé et reprend au même endroit, mods déjà changés, sans passer par le menu. Ceux qui jouent avec vous rechargent aussi.",
 }

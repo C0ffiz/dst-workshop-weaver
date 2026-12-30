@@ -1,1 +1,1 @@
-Mods de mentira usados pelos testes da bancada (`tests/game/run.py`). Não são carregados pelo jogo.
+Fake mods used by the bench tests (`tests/game/run.py`). The game does not load them.

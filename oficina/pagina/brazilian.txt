@@ -5,7 +5,7 @@ Workshop Weaver
 Só de cliente: roda no seu computador e funciona em qualquer servidor que aceite mods de cliente. Ninguém mais precisa ter.
 
 [h1]Trocar mods no meio da partida[/h1]
-Está no servidor de alguém e quer ligar ou desligar um mod? Faça ali mesmo e clique em [b]Reconectar e aplicar[/b]. Você sai e volta ao mesmo lugar já com os mods trocados, em uns 20 segundos e sem passar pelo menu. Funciona também nas cavernas. Se o servidor tem senha, o jogo pergunta de novo; o Weaver nunca a guarda.
+Está no servidor de alguém e quer ligar ou desligar um mod? Faça ali mesmo e clique em [b]Reconectar e aplicar[/b]. Você sai e volta ao mesmo lugar já com os mods trocados, em uns 20 segundos e sem passar pelo menu. Funciona também nas cavernas e nos mundos que você hospeda. Se o servidor tem senha, o jogo pergunta de novo; o Weaver nunca a guarda.
 
 [h1]O que ele faz[/h1]
 [list]

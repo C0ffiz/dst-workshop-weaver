@@ -1,155 +1,92 @@
-# Notas de pesquisa — o que foi verificado, onde e quando
+# Research notes: what was checked, where and when
 
-Este arquivo registra **fatos conferidos em código ou em teste**, para que IAs e
-pessoas não precisem repetir a investigação. Cada item diz o que foi verificado e onde.
-Data da verificação: **2026-12-22**. Versão do jogo na máquina de teste:
-**768736 (WIN32_STEAM, build 745)**. Convenções de ferramentas de IA mudam rápido:
-confira a data antes de confiar num caminho.
+This file records **facts checked in code or by testing**, so that AIs and people do not have to repeat the investigation. Each item says what was checked and where. Date of the check: **2026-12-22**, unless it says otherwise. Game version on the test machine: **768736 (WIN32_STEAM, build 745)**. Conventions of AI tools change fast: look at the date before trusting a path.
 
-> Os scripts do jogo (`data/databundles/scripts.zip`) são da Klei. Eles foram
-> extraídos para uma pasta temporária apenas para leitura e **não fazem parte
-> deste repositório**. Aqui ficam apenas conclusões escritas por nós.
+> The game's scripts (`data/databundles/scripts.zip`) belong to Klei. They were extracted to a temporary folder only to be read and **are not part of this repository**. Only conclusions written by us are kept here.
 
-## 1. Como o jogo carrega mods (verificado em `scripts/mods.lua`, `modindex.lua`, `main.lua`)
+## 1. How the game loads mods (checked in `scripts/mods.lua`, `modindex.lua`, `main.lua`)
 
-- `ModManager:LoadMods()` é chamado em `main.lua` (`ModSafeStartup`) **no menu e ao entrar num mundo**.
-- Ambiente de um mod (`CreateEnvironment`): `GLOBAL` (tabela global real), `modname`,
-  `MODROOT = MODS_ROOT..modname.."/"` (relativo, ex.: `../mods/dst-workshop-weaver/`),
-  `modimport(arquivo)` e `env.modinfo`. O `package.path` recebe `mods/<nome>/scripts/?.lua`.
-- Arquivos de entrada citados nos scripts Lua do jogo: `modmain.lua`, `modworldgenmain.lua`,
-  `modservercreationmain.lua`. `modclientmain.lua` e `modfrontendmain.lua` **não aparecem
-  nos scripts** (são tratados pelo motor). Entre 131 mods instalados na máquina de teste,
-  1 usa `modclientmain.lua` (com `all_clients_require_mod = true`) e 0 usam `modfrontendmain.lua`.
-  O nome `modfrontendmain.lua` foi confirmado em logs públicos (ver fontes).
-- Um mod `client_only_mod = true` tem o `modmain.lua` executado no menu na inicialização
-  (confirmado no `client_log.txt` da máquina: "Loading mod: ..." para mods só-cliente).
-  Por isso o Workshop Weaver não depende de arquivos carregados pelo motor.
-- Esse ambiente **não tem** `pcall`, `rawget`, `os`, `io`, `tonumber` nem `setmetatable`: só por `GLOBAL`.
-  Já um arquivo carregado com `require` roda em `_G` com `strict.lua`, onde `GLOBAL` não existe e lê-lo é erro
-  fatal. A versão 0.1 confundia os dois e derrubava o jogo ao ser ligada (`ww_env.lua:12: variable 'GLOBAL' is
-  not declared`).
-- Mod que erra ao carregar vai para `ModManager.failedmods` (lista `{name, error}`),
-  recebe `KnownModIndex:DisableBecauseBad(name)` e `modinfo.failed = true`.
-- No menu, mods de servidor são desabilitados antes do carregamento (`DisableAllServerMods`);
-  os de mundo entram pelo `modoverrides.lua`.
+- `ModManager:LoadMods()` is called in `main.lua` (`ModSafeStartup`) **in the menu and when entering a world**.
+- A mod's environment (`CreateEnvironment`): `GLOBAL` (the real global table), `modname`, `MODROOT = MODS_ROOT..modname.."/"` (relative, e.g. `../mods/dst-workshop-weaver/`), `modimport(file)` and `env.modinfo`. `package.path` gets `mods/<name>/scripts/?.lua`.
+- Entry files mentioned in the game's Lua scripts: `modmain.lua`, `modworldgenmain.lua`, `modservercreationmain.lua`. `modclientmain.lua` and `modfrontendmain.lua` **do not appear in the scripts** (the engine handles them). Among 131 mods installed on the test machine, 1 uses `modclientmain.lua` (with `all_clients_require_mod = true`) and 0 use `modfrontendmain.lua`. The name `modfrontendmain.lua` was confirmed in public logs (see sources).
+- A `client_only_mod = true` mod has its `modmain.lua` run in the menu at startup (confirmed in the machine's `client_log.txt`: "Loading mod: ..." for client-only mods). That is why Workshop Weaver does not depend on files loaded by the engine.
+- That environment **does not have** `pcall`, `rawget`, `os`, `io`, `tonumber` or `setmetatable`: only through `GLOBAL`. A file loaded with `require`, on the other hand, runs in `_G` with `strict.lua`, where `GLOBAL` does not exist and reading it is a fatal error. Version 0.1 mixed up the two and crashed the game when turned on (`ww_env.lua:12: variable 'GLOBAL' is not declared`).
+- A mod that fails while loading goes to `ModManager.failedmods` (list of `{name, error}`), gets `KnownModIndex:DisableBecauseBad(name)` and `modinfo.failed = true`.
+- In the menu, server mods are disabled before loading (`DisableAllServerMods`); the world's ones come in through `modoverrides.lua`.
+- Mods from Steam have a manifest, the list of their files (`ManifestManager:LoadModManifest`, on 2026-12-30). A file that shows up in the folder later is not seen until Steam delivers the mod again. Folders `mods/workshop-NNN` that did not come from Steam are deleted by the game.
 
-## 2. Habilitar e desabilitar (verificado em `modindex.lua`, `shardsaveindex.lua`, `shardindex.lua`)
+## 2. Enabling and disabling (checked in `modindex.lua`, `shardsaveindex.lua`, `shardindex.lua`)
 
-- Estado global: `KnownModIndex.savedata.known_mods[modname]` (`enabled`, `disabled_bad`,
-  `temp_enabled`, `temp_disabled`, `favorite`). Funções: `Enable`, `Disable`, `Save(callback)`,
-  `IsModEnabled`, `IsModKnownBad`, `IsModNewlyBad`, `GetModInfo`, `GetModFancyName`.
-- Para mexer na pasta de mods com segurança: `TheSim:TryLockModDir()` → `KnownModIndex:UpdateModInfo()`
-  → `TheSim:UnlockModDir()` (padrão da tela de mods do jogo).
-- Mods de servidor **por mundo** (no menu): `ShardSaveGameIndex:GetValidSlots()`,
-  `GetSlotEnabledServerMods(slot)` (tabela viva `{ [mod] = { enabled, configuration_options } }`),
-  `GetShardIndex(slot, "Master")`, `ShardIndex:SetEnabledServerMods`, `MarkDirty()`,
-  `ShardSaveGameIndex:Save()`. O servidor grava o `modoverrides.lua` a partir disso.
-- Formato do `modoverrides.lua`: `return { ["workshop-123"] = { enabled = true, configuration_options = {...} }, client_mods_disabled = false }`.
-  Nome pode ser o id puro: o jogo tenta o prefixo `workshop-` (`ResolveModname`).
-- Mods `workshop-<id>` funcionam tanto na pasta de conteúdo do Steam
-  (`steamapps/workshop/content/322330/<id>`) quanto copiados para `mods/workshop-<id>/`
-  (a máquina de teste tem 7 assim).
+- Global state: `KnownModIndex.savedata.known_mods[modname]` (`enabled`, `disabled_bad`, `temp_enabled`, `temp_disabled`, `favorite`). Functions: `Enable`, `Disable`, `Save(callback)`, `IsModEnabled`, `IsModKnownBad`, `IsModNewlyBad`, `GetModInfo`, `GetModFancyName`.
+- To touch the mods folder safely: `TheSim:TryLockModDir()` → `KnownModIndex:UpdateModInfo()` → `TheSim:UnlockModDir()` (the pattern of the game's own mods screen).
+- Server mods **per world** (in the menu): `ShardSaveGameIndex:GetValidSlots()`, `GetSlotEnabledServerMods(slot)` (live table `{ [mod] = { enabled, configuration_options } }`), `GetShardIndex(slot, "Master")`, `ShardIndex:SetEnabledServerMods`, `MarkDirty()`, `ShardSaveGameIndex:Save()`. The server writes `modoverrides.lua` from that.
+- Format of `modoverrides.lua`: `return { ["workshop-123"] = { enabled = true, configuration_options = {...} }, client_mods_disabled = false }`. The name can be the bare id: the game tries the `workshop-` prefix (`ResolveModname`).
+- `workshop-<id>` mods work both in Steam's content folder (`steamapps/workshop/content/322330/<id>`) and copied to `mods/workshop-<id>/` (the test machine has 7 like that).
 
-## 3. Funções do motor usadas pelos scripts do jogo (nomes conferidos por busca nos scripts)
+## 3. Engine functions used by the game's scripts (names checked by searching the scripts)
 
-| Área | Funções |
+| Area | Functions |
 | --- | --- |
 | Workshop | `TheSim:StartWorkshopQuery()`, `TheSim:GetWorkshopVersion(modname)`, `TheSim:UpdateWorkshopMod(modname)`, `TheSim:SubscribeToMod(modname)`, `TheSim:GetClientModsDownloading()`, `TheSim:GetServerModsDownloading()`, `TheSim:CleanAllMods()`, `TheSim:IsLoggedOn()`, `TheSim:QueryWorkshopModName(id, cb)`, `TheSim:QueryTopMods(cb)`, `TheSim:QueueDownloadTempMod`, `TheSim:StartDownloadTempMods(cb)`, `CanDownloadWorkshopMods()` |
-| Lista de mods | `TheSim:GetModDirectoryNames()`, `kleiloadlua`, `kleifileexists`, `ModManager:GetEnabledServerModNames()`, `ModManager:GetServerModsNames()`, `TheNet:GetServerModNames()`, `TheNet:GetServerModsDescription()`, `IsWorkshopMod`, `GetWorkshopIdNumber` |
-| Arquivos | `io.open` (19 usos nos scripts; caminhos relativos à pasta `data/`), `loadfile`, `os.time/date/clock/difftime/execute`, `TheSim:GetPersistentString`, `TheSim:SetPersistentString`, `TheSim:GetPersistentStringInClusterSlot`, `SavePersistentString` |
-| Tempo | `GetTimeReal()` (ms), `GetTimeRealSeconds()`, `GetTime()`, `GetTick()`, `GetStaticTickData()`, relógio global `walltime()` (segundos) |
-| Medição | `TheSim:ProfilerPush/Pop`, `TheSim:ToggleFrameProfiler`, `TheSim:DumpMemoryStats`, `TheSim:SetMemoryTracking`, `TheSim:GetNumberOfEntities`, módulo `profiler` (`newProfiler("time", n)`, `debug.sethook`) |
-| Rede | `TheSim:QueryServer(url, cb(body, success, status), "POST", payload)`, `TheNet:SendRemoteExecute(fnstr, x, z)` (o que `c_remote` usa), `TheNet:GetIsServerAdmin()`, `TheNet:GetServerIsClientHosted()`, `TheNet:GetIsServer()` |
-| Abrir links | `VisitURL(url)` |
-| Console | `ExecuteConsoleCommand(fnstr)` roda `loadstring(fnstr)` no ambiente global |
+| Mod list | `TheSim:GetModDirectoryNames()`, `kleiloadlua`, `kleifileexists`, `ModManager:GetEnabledServerModNames()`, `ModManager:GetServerModsNames()`, `TheNet:GetServerModNames()`, `TheNet:GetServerModsDescription()`, `IsWorkshopMod`, `GetWorkshopIdNumber` |
+| Files | `io.open` (19 uses in the scripts; paths relative to the `data/` folder), `loadfile`, `os.time/date/clock/difftime/execute`, `TheSim:GetPersistentString`, `TheSim:SetPersistentString`, `TheSim:GetPersistentStringInClusterSlot`, `SavePersistentString` |
+| Time | `GetTimeReal()` (ms), `GetTimeRealSeconds()`, `GetTime()`, `GetTick()`, `GetStaticTickData()`, global clock `walltime()` (seconds) |
+| Measuring | `TheSim:ProfilerPush/Pop`, `TheSim:ToggleFrameProfiler`, `TheSim:DumpMemoryStats`, `TheSim:SetMemoryTracking`, `TheSim:GetNumberOfEntities`, `profiler` module (`newProfiler("time", n)`, `debug.sethook`) |
+| Network | `TheSim:QueryServer(url, cb(body, success, status), "POST", payload)`, `TheNet:SendRemoteExecute(fnstr, x, z)` (what `c_remote` uses), `TheNet:GetIsServerAdmin()`, `TheNet:GetServerIsClientHosted()`, `TheNet:GetIsServer()` |
+| Opening links | `VisitURL(url)` |
+| Console | `ExecuteConsoleCommand(fnstr)` runs `loadstring(fnstr)` in the global environment |
 
-- **Há sandbox de arquivos, e ele é silencioso.** Um mod lê de qualquer lugar, mas só grava em `unsafedata/`.
-  Esta nota dizia o contrário, deduzido dos scripts do jogo, que têm permissões que os mods não têm. Medido no
-  motor em 2026-12-23: a tabela está em `ai/MOD-DEVELOPMENT.md` e o teste em `tests/motor`.
-- **Sem DLLs necessárias**: a comunicação com o processo externo pode ser por arquivos
-  (`io`) ou por HTTP local (`TheSim:QueryServer`). O projeto `dst-mcp` usa
-  `QueryServer` com POST para `http://127.0.0.1:8766/exchange` no cliente real no Windows.
-- `TheSim:QueryServer` **recusa domínios fora de uma lista fixa** (medido no jogo em 2026-12-26, versão 768999): só os da
-  Klei, `127.0.0.1` e `localhost`. No resto, escreve no log `tried to access a URL not permitted by the game` e **nunca
-  chama a função de resposta**: quem espera por ela espera para sempre. `VisitURL` abre só `http://` e `https://`.
+- **There is a file sandbox, and it is silent.** A mod reads from anywhere, but only writes to `unsafedata/`. This note used to say the opposite, deduced from the game's scripts, which have permissions that mods do not. Measured in the engine on 2026-12-23: the table is in `ai/MOD-DEVELOPMENT.md` and the test in `tests/motor`.
+- **No DLLs needed**: communication with the outside process can be through files (`io`) or local HTTP (`TheSim:QueryServer`). The `dst-mcp` project uses `QueryServer` with POST to `http://127.0.0.1:8766/exchange` on the real client on Windows.
+- `TheSim:QueryServer` **refuses domains outside a fixed list** (measured in the game on 2026-12-26, version 768999): only Klei's, `127.0.0.1` and `localhost`. For the rest, it writes `tried to access a URL not permitted by the game` to the log and **never calls the callback**: whoever waits for it waits forever. `VisitURL` only opens `http://` and `https://`.
 
-## 4. Interface (verificado em `widgets/redux/templates.lua` e telas do jogo)
+## 4. Interface (checked in `widgets/redux/templates.lua` and the game's screens)
 
-- Telas: `Class(Screen, ...)`, `TEMPLATES.ScreenRoot`, `TEMPLATES.PlainBackground()`,
-  `TEMPLATES.ScreenTitle(título, subtítulo)`, `TEMPLATES.RectangleWindow(w, h, título, botões, espaçamento, texto)`
-  (limita a 1190×620 e aplica escala 0,7; `window:InsertWidget(w)`), `TEMPLATES.BackButton`,
-  `TEMPLATES.StandardButton(onclick, texto, {w, h})`, `TEMPLATES.MenuButton`,
-  `TEMPLATES.IconButton(atlas, tex, rótulo, lado, sempreMostrar, onclick)`,
-  `TEMPLATES.ListItemBackground(w, h, onclick)`, `TEMPLATES.StandardSingleLineTextEntry`,
-  `TEMPLATES.ScrollingGrid`, `Menu:AddCustomItem(widget, offset)`, `TheFrontEnd:PushScreen/PopScreen`.
-- O despacho de controles vai para a tela do topo da pilha (`FrontEnd:OnControl`), e clique
-  primário do mouse chega como `CONTROL_ACCEPT`.
-- Atualização por frame: tela do topo recebe `OnUpdate(dt)`; widget com `StartUpdating()` recebe `OnUpdate(dt)` (dt em segundos).
-- Botões de menu: `Menu:AddCustomItem` permite inserir um botão num menu já montado.
-- Ícones existentes em `images/button_icons.xml`: `mods.tex`, `update.tex`, `updateall.tex`,
-  `configure_mod.tex`, `info.tex`, `folder.tex`, `goto_url.tex`, entre outros.
-- Cores: `UICOLOURS.GOLD_SELECTED`, `GOLD_CLICKABLE`, `GOLD_FOCUS`, `GOLD_UNIMPORTANT`,
-  `WHITE`, `GREY`, `RED`, `BLUE`, `BROWN_DARK`, `IVORY`, `SLATE` (não há verde).
-- Fontes: `HEADERFONT`, `BODYTEXTFONT`, `CHATFONT`, `NEWFONT`, `NEWFONT_OUTLINE`.
-- O jogo traz um profiler Lua por amostragem (`scripts/profiler.lua`); cada função guarda
-  `func_info.source`, o que permite atribuir tempo a arquivos e, portanto, a mods.
+- Screens: `Class(Screen, ...)`, `TEMPLATES.ScreenRoot`, `TEMPLATES.PlainBackground()`, `TEMPLATES.ScreenTitle(title, subtitle)`, `TEMPLATES.RectangleWindow(w, h, title, buttons, spacing, text)` (limited to 1190×620 and scaled by 0.7; `window:InsertWidget(w)`), `TEMPLATES.BackButton`, `TEMPLATES.StandardButton(onclick, text, {w, h})`, `TEMPLATES.MenuButton`, `TEMPLATES.IconButton(atlas, tex, label, side, alwaysShow, onclick)`, `TEMPLATES.ListItemBackground(w, h, onclick)`, `TEMPLATES.StandardSingleLineTextEntry`, `TEMPLATES.ScrollingGrid`, `Menu:AddCustomItem(widget, offset)`, `TheFrontEnd:PushScreen/PopScreen`.
+- Controls are dispatched to the screen at the top of the stack (`FrontEnd:OnControl`), and a primary mouse click arrives as `CONTROL_ACCEPT`.
+- Per-frame updates: the top screen gets `OnUpdate(dt)`; a widget with `StartUpdating()` gets `OnUpdate(dt)` (dt in seconds).
+- Menu buttons: `Menu:AddCustomItem` allows inserting a button into a menu that is already built.
+- Icons in `images/button_icons.xml`: `mods.tex`, `update.tex`, `updateall.tex`, `configure_mod.tex`, `info.tex`, `folder.tex`, `goto_url.tex`, among others.
+- Colors: `UICOLOURS.GOLD_SELECTED`, `GOLD_CLICKABLE`, `GOLD_FOCUS`, `GOLD_UNIMPORTANT`, `WHITE`, `GREY`, `RED`, `BLUE`, `BROWN_DARK`, `IVORY`, `SLATE` (there is no green).
+- Fonts: `HEADERFONT`, `BODYTEXTFONT`, `CHATFONT`, `NEWFONT`, `NEWFONT_OUTLINE`.
+- The game ships a sampling Lua profiler (`scripts/profiler.lua`); each function keeps `func_info.source`, which allows time to be attributed to files and, therefore, to mods.
 
-## 5. Steam Workshop (testado em 2026-12-22 com requisições reais)
+## 5. Steam Workshop (tested on 2026-12-22 with real requests)
 
 - `https://api.steampowered.com/ISteamRemoteFile/GetPublishedFileDetails/v1/` → **404 "Interface not found"**.
-- `IPublishedFileService/GetDetails` → exige chave (`401` sem `key=`).
-- Busca sem chave: `https://steamcommunity.com/workshop/browse/?appid=322330&searchtext=<q>&browsesort=textsearch&p=<n>&l=english`
-  traz `<script type="application/json" id="valve-ssr-data">` com `results[]`:
-  `publishedfileid`, `title`, `short_description`, `creator`, `preview_url`, `file_size`,
-  `time_created`, `time_updated`, `subscriptions`, `favorited`, `views`, `tags[]`
-  (inclui `client_only_mod`, `server_only_mod`, `version:x.y`). 30 resultados por página.
-  As classes CSS da página são ofuscadas: não depende delas.
-- Página de detalhes sem chave: `sharedfiles/filedetails/?id=<id>&l=english` expõe
-  `og:title`, `workshopItemTitle`, tamanho e datas de publicação/atualização.
-- `steamcmd` não está instalado na máquina de teste; `workshop_download_item` **não foi testado**.
+- `IPublishedFileService/GetDetails` → requires a key (`401` without `key=`).
+- Search without a key: `https://steamcommunity.com/workshop/browse/?appid=322330&searchtext=<q>&browsesort=textsearch&p=<n>&l=english` brings `<script type="application/json" id="valve-ssr-data">` with `results[]`: `publishedfileid`, `title`, `short_description`, `creator`, `preview_url`, `file_size`, `time_created`, `time_updated`, `subscriptions`, `favorited`, `views`, `tags[]` (including `client_only_mod`, `server_only_mod`, `version:x.y`). 30 results per page. The page's CSS classes are obfuscated: do not depend on them.
+- Details page without a key: `sharedfiles/filedetails/?id=<id>&l=english` exposes `og:title`, `workshopItemTitle`, size and dates of publication and update.
+- `steamcmd` is not installed on the test machine; `workshop_download_item` **was not tested**.
 
-## 5a. Sessão da conta Klei e troca de mundo (verificado em 2026-12-27, versão 768999)
+## 5a. Klei account session and change of world (checked on 2026-12-27, version 768999)
 
-De 26 registros (`client_log`) da máquina de teste e dos scripts do jogo:
+From 26 logs (`client_log`) of the test machine and the game's scripts:
 
-- `[200] Account Communication Success (3)` é a entrada pela Steam; `(6)` é a conferência da sessão, de 30 em 30
-  minutos e ao voltar ao menu; `(13)` é a entrada num servidor.
-- `Account Failed (6): "E_INVALID_TOKEN"` = a sessão caiu. No menu, o jogo entra de novo no segundo seguinte. Dentro
-  do mundo, não: segue sem sessão, e aparece `Trying to send Multi key values when there is no authentication token!`.
-- Sem sessão, trocar de mundo dá `HTTP_403 E_AUTH_FAILURE`, `OnDestinationInfoResponse migration info: |0` e tela
-  preta sem fim: `OnPlayerDeactivated` (`gamelogic.lua`) já tirou as telas e apagou a imagem. Foi assim nas 3 trocas
-  sem sessão; nas 28 com sessão, o endereço veio certo. Reabrindo o jogo e entrando no servidor, ele leva o
-  personagem direto para as cavernas.
-- Na versão 768736, 46 conferências da sessão e nenhuma falha. Na 768999, 23 certas e 9 falhas, em 5 de 15 aberturas do jogo. **A causa de a sessão cair não
-  foi achada**: a versão nova e o Weaver chegaram à máquina na mesma época, então os registros não separam os dois.
-  Nenhum mod instalado que se possa ler chama o `AccountManager`.
-- `TheFrontEnd:GetAccountManager()` tem `HasAuthToken`, `IsWaitingForResponse` e `Login("Client Login")`, que é o que
-  `screens/redux/mainscreen.lua` chama. **Chamar `Login` com o mundo aberto ainda não foi visto no jogo de verdade**;
-  por isso `ww_session` conta as tentativas a que o jogo não sobreviveu e, na segunda, passa só a avisar.
+- `[200] Account Communication Success (3)` is the login through Steam; `(6)` is the session check, every 30 minutes and when going back to the menu; `(13)` is joining a server.
+- `Account Failed (6): "E_INVALID_TOKEN"` = the session dropped. In the menu, the game logs in again the next second. Inside a world, it does not: it goes on without a session, and `Trying to send Multi key values when there is no authentication token!` shows up.
+- Without a session, changing worlds gives `HTTP_403 E_AUTH_FAILURE`, `OnDestinationInfoResponse migration info: |0` and an endless black screen: `OnPlayerDeactivated` (`gamelogic.lua`) has already removed the screens and faded the image. It was like that in the 3 changes without a session; in the 28 with a session, the address came right. Reopening the game and joining the server, it takes the character straight to the caves.
+- In version 768736, 46 session checks and no failures. In 768999, 23 right and 9 failures, in 5 out of 15 times the game was opened. **Why the session drops was not found**: the new version and the Weaver arrived on the machine at the same time, so the logs do not tell the two apart. No installed mod that may be read calls `AccountManager`.
+- `TheFrontEnd:GetAccountManager()` has `HasAuthToken`, `IsWaitingForResponse` and `Login("Client Login")`, which is what `screens/redux/mainscreen.lua` calls. **Calling `Login` with a world open has not been seen in the real game yet**; that is why `ww_session` counts the attempts the game did not survive and, on the second one, only warns from then on.
 
-## 6. Onde cada ferramenta de IA lê seus arquivos
+## 6. Where each AI tool reads its files
 
-A tabela que estava aqui vinha de listas da comunidade e tinha caminhos errados (Junie, Kilo, Windsurf).
-Foi refeita a partir da documentação oficial de cada ferramenta: `docs/AI-SETUP.md`.
+The table that was here came from community lists and had wrong paths (Junie, Kilo, Windsurf). It was redone from each tool's official documentation: `docs/AI-SETUP.md`.
 
-## 7. Projetos relacionados
+## 7. Related projects
 
-Indicados pelo mantenedor em `Links.txt`. Lidos em 2026-12-22; nenhum código deles foi copiado,
-porque três não têm licença que permita.
+Pointed out by the maintainer in `Links.txt`. Read on 2026-12-22; no code from them was copied, because three do not have a license that allows it.
 
-## 8. Ambiente da máquina de teste
+## 8. Environment of the test machine
 
-Windows 10, Node 22, Python 3.15, Git 2.56, PowerShell 5.1. Sem `gh`, `steamcmd` nem Lua
-instalado. Servidor dedicado disponível em `bin64/dontstarve_dedicated_server_nullrenderer_x64.exe`.
-Pasta da Klei: `Documents/Klei/DoNotStarveTogether` (logs em `client_log.txt` e
-`<id>/Cluster_N/Master/server_log.txt`).
+Windows 10, Node 22, Python 3.15, Git 2.56, PowerShell 5.1. No `gh`, `steamcmd` or Lua installed. Dedicated server available at `bin64/dontstarve_dedicated_server_nullrenderer_x64.exe`. Klei folder: `Documents/Klei/DoNotStarveTogether` (logs in `client_log.txt` and `<id>/Cluster_N/Master/server_log.txt`).
 
-## 9. Fontes
+## 9. Sources
 
-- Agent Skills (especificação): <https://agentskills.io/specification>
-- ruler (tabela de agentes e caminhos): <https://github.com/intellectronica/ruler>
-- augent (tabela de plataformas): <https://github.com/asyrjasalo/augent/blob/main/docs/platforms.md>
-- Log com `modfrontendmain.lua` (bug tracker da Klei): <https://kleiforums.com/klei-bug-tracker/dont-starve-together/bug-please-help-me-found-and-told-me-what-i-can-do-with-it-an-error-occurred-while-starting-the-game-check-your-log-for-details-r24159>
-- PorkLand (mod com `modfrontendmain.lua`): <https://github.com/DST-Hamlet/PorkLand>
-- Wiki de modding (índice de guias): <https://dont-starve-modding.fandom.com/wiki/Guides>
-- Wiki de API (Modmain): <https://dst-api-docs.fandom.com/wiki/Modmain.lua>
+- Agent Skills (specification): <https://agentskills.io/specification>
+- ruler (table of agents and paths): <https://github.com/intellectronica/ruler>
+- augent (table of platforms): <https://github.com/asyrjasalo/augent/blob/main/docs/platforms.md>
+- Log with `modfrontendmain.lua` (Klei's bug tracker): <https://kleiforums.com/klei-bug-tracker/dont-starve-together/bug-please-help-me-found-and-told-me-what-i-can-do-with-it-an-error-occurred-while-starting-the-game-check-your-log-for-details-r24159>
+- PorkLand (a mod with `modfrontendmain.lua`): <https://github.com/DST-Hamlet/PorkLand>
+- Modding wiki (index of guides): <https://dont-starve-modding.fandom.com/wiki/Guides>
+- API wiki (Modmain): <https://dst-api-docs.fandom.com/wiki/Modmain.lua>

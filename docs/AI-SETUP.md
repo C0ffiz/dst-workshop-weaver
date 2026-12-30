@@ -1,62 +1,62 @@
-# Ligar uma ferramenta de IA
+# Connecting an AI tool
 
-Se a ferramenta abre esta pasta como projeto, ela já está ligada: as regras e o servidor MCP `dst_mod_bridge` estão nos arquivos que ela procura. Na primeira vez, a maioria pede para você confiar na pasta ou aprovar o servidor.
+If the tool opens this folder as a project, it is already connected: the rules and the `dst_mod_bridge` MCP server are in the files it looks for. The first time, most of them ask you to trust the folder or approve the server.
 
-Para usar o Weaver a partir de **qualquer** pasta, rode `install-uninstall.bat` e escolha Instalar. Ele registra o servidor nas ferramentas que encontrar no seu usuário e sabe desfazer. Precisa do [Node.js](https://nodejs.org) 18 ou mais novo.
+To use the Weaver from **any** folder, run `install-uninstall.bat` and choose Install. It registers the server in the tools it finds in your user account and knows how to undo it. It needs [Node.js](https://nodejs.org) 18 or newer.
 
-## O que cada ferramenta lê aqui
+## What each tool reads here
 
-Conferido na documentação de cada uma em 2026-12-23.
+Checked against each one's documentation on 2026-12-23.
 
-| Ferramenta | Regras | MCP | Roteiros (skills) |
+| Tool | Rules | MCP | Scripts (skills) |
 | --- | --- | --- | --- |
 | Claude Code | `CLAUDE.md` → `AGENTS.md` | `.mcp.json` | `.claude/skills/` |
-| Codex | `AGENTS.md` | `.codex/config.toml` (depois de confiar no projeto) | `.agents/skills/` |
+| Codex | `AGENTS.md` | `.codex/config.toml` (after trusting the project) | `.agents/skills/` |
 | Cursor | `AGENTS.md` | `.cursor/mcp.json` | `.agents/skills/` |
-| GitHub Copilot (VS Code e CLI) | `AGENTS.md` | `.mcp.json` | |
+| GitHub Copilot (VS Code and CLI) | `AGENTS.md` | `.mcp.json` | |
 | Gemini CLI | `GEMINI.md` → `AGENTS.md` | `.gemini/settings.json` | `.agents/skills/` |
 | Antigravity | `AGENTS.md` | `.agents/mcp_config.json` | |
 | Qwen Code | `QWEN.md` → `AGENTS.md` | `.mcp.json` | |
 | OpenCode | `AGENTS.md` | `opencode.json` | `.agents/skills/` |
-| Windsurf (hoje Devin) | `AGENTS.md` | `.devin/mcp_config.json` | `.agents/skills/` |
+| Windsurf (now Devin) | `AGENTS.md` | `.devin/mcp_config.json` | `.agents/skills/` |
 | Warp | `AGENTS.md` | `.warp/.mcp.json` | `.agents/skills/` |
 | Zed | `AGENTS.md` | `.zed/settings.json` ¹ | |
 | Kilo Code | `AGENTS.md` | `.kilo/kilo.jsonc` | |
 | Roo Code | `AGENTS.md` ¹ | `.roo/mcp.json` | |
-| Kiro (sucessor do Amazon Q CLI) | `AGENTS.md` | `.kiro/settings/mcp.json` | |
+| Kiro (successor of Amazon Q CLI) | `AGENTS.md` | `.kiro/settings/mcp.json` | |
 | Junie | `AGENTS.md` | `.junie/mcp/mcp.json` | |
 | Factory Droid | `AGENTS.md` | `.factory/mcp.json` | |
-| Continue | cole o texto abaixo | `.continue/mcpServers/` | |
-| Cline | `AGENTS.md` | só global | |
-| Amp | `AGENTS.md` | só nas configurações dele | `.agents/skills/` |
-| Augment | `AGENTS.md` | só global | |
-| Aider | `.aider.conf.yml` → `AGENTS.md` | não tem | |
-| Jules, Devin na nuvem | `AGENTS.md` | não tem | |
+| Continue | paste the text below | `.continue/mcpServers/` | |
+| Cline | `AGENTS.md` | global only | |
+| Amp | `AGENTS.md` | only in its own settings | `.agents/skills/` |
+| Augment | `AGENTS.md` | global only | |
+| Aider | `.aider.conf.yml` → `AGENTS.md` | none | |
+| Jules, Devin in the cloud | `AGENTS.md` | none | |
 
-¹ Não achei confirmação na documentação atual; vem de tabelas da comunidade.
+¹ I found no confirmation in the current documentation; it comes from community tables.
 
-Sem MCP, todas fazem o mesmo pelo terminal: `node workspace/ww.mjs tools` lista as ferramentas e `node workspace/ww.mjs call <ferramenta> '<json>'` chama uma.
+Without MCP, all of them do the same from the terminal: `node workspace/ww.mjs tools` lists the tools and `node workspace/ww.mjs call <tool> '<json>'` calls one.
 
-**Só o Claude Code** tem ainda o subagente `revisor-de-mod`, o fluxo `/conhecer-mods` e o estilo de resposta "Para quem joga" (`/config`, Output style).
+**Only Claude Code** also has the `revisor-de-mod` subagent, the `/conhecer-mods` workflow and the "Para quem joga" response style (`/config`, Output style).
 
-Não há `.claude/settings.json`: ele daria permissões ao Claude, e isso é escolha de quem usa. Para não aprovar cada chamada, responda "não perguntar de novo" quando ele pedir, ou crie o arquivo com `{"permissions": {"allow": ["mcp__dst_mod_bridge"], "ask": ["mcp__dst_mod_bridge__ww_game_exec"]}}`.
+There is no `.claude/settings.json`: it would give Claude permissions, and that is up to whoever uses it. To avoid approving each call, answer "don't ask again" when it asks, or create the file with `{"permissions": {"allow": ["mcp__dst_mod_bridge"], "ask": ["mcp__dst_mod_bridge__ww_game_exec"]}}`.
 
-## Mudar as instruções
+## Changing the instructions
 
-Edite `AGENTS.md`, `ai/*.md` ou `ai/prompts/*.md` e rode `node workspace/ww.mjs agents`. Os arquivos de MCP, as skills, `GEMINI.md` e `QWEN.md` saem daí; a tabela está em `workspace/lib/adapters.mjs`. Um teste avisa quando algo ficou para trás.
+Edit `AGENTS.md`, `ai/*.md` or `ai/prompts/*.md` and run `node workspace/ww.mjs agents`. The MCP files, the skills, `GEMINI.md` and `QWEN.md` come from there; the table is in `workspace/lib/adapters.mjs`. A test warns when something was left behind.
 
-## Registrar à mão
+## Registering by hand
 
-Servidor `dst_mod_bridge`, comando `node`, argumento com o caminho completo de `workspace/mcp-server.mjs`. No formato mais comum:
+Server `dst_mod_bridge`, command `node`, argument with the full path of `workspace/mcp-server.mjs`. In the most common format:
 
 ```json
 { "mcpServers": { "dst_mod_bridge": { "command": "node", "args": ["C:/…/mods/dst-workshop-weaver/workspace/mcp-server.mjs"] } } }
 ```
 
-## IAs que só conversam pelo site
+## AIs that only chat on their website
 
-Bolt, v0, Lovable, Replit, ChatGPT, DeepSeek e parecidas não alcançam o seu computador. Elas servem para escrever ou explicar código: cole o texto abaixo, o pedido e os arquivos do mod, e traga a resposta de volta.
+Bolt, v0, Lovable, Replit, ChatGPT, DeepSeek and the like cannot reach your computer. They are good for writing or explaining code: paste the text below, the request and the mod's files, and bring the answer back.
 
-> Você vai me ajudar com um mod de Don't Starve Together (Lua 5.1).
-> Regras: em `modmain.lua` os nomes do jogo vêm por `GLOBAL`; em arquivos carregados com `require`, `GLOBAL` não existe e ler uma variável não declarada derruba o jogo. Ao embrulhar uma função do jogo, chame a original e devolva tudo o que ela devolve. Prefira `AddPrefabPostInit`, `AddComponentPostInit` e `AddClassPostConstruct` a copiar arquivos do jogo. Mod de cliente não usa componentes do servidor, só `inst.replica`.
-> Mostre cada arquivo inteiro, diga o que mudou e o que eu devo testar no jogo.
+> You are going to help me with a Don't Starve Together mod (Lua 5.1).
+> Rules: in `modmain.lua` the game's names come through `GLOBAL`; in files loaded with `require`, `GLOBAL` does not exist and reading an undeclared variable crashes the game. When wrapping a game function, call the original and return everything it returns. Prefer `AddPrefabPostInit`, `AddComponentPostInit` and `AddClassPostConstruct` to copying game files. A client mod does not use server components, only `inst.replica`.
+> Show each file in full, say what changed and what I should test in the game.

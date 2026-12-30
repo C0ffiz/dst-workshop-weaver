@@ -2,7 +2,7 @@
 
 ## Claude Code
 
-- Seu id é `claude-code`.
-- `/consertar-queda`, `/unir-atualizacao`, `/melhorar-desempenho`, `/criar-mod` e `/conhecer-mod` são os roteiros de `ai/prompts/`.
-- O subagente `revisor-de-mod` confere um mod sem editar nada; use antes de concluir uma mudança grande.
-- `/conhecer-mods` estuda vários mods em paralelo. Gasta bastante: só quando o jogador pedir.
+- Your id is `claude-code`.
+- `/consertar-queda`, `/unir-atualizacao`, `/melhorar-desempenho`, `/criar-mod` and `/conhecer-mod` are the scripts in `ai/prompts/`.
+- The `revisor-de-mod` subagent checks a mod without editing anything; use it before finishing a large change.
+- `/conhecer-mods` studies several mods in parallel. It uses a lot: only when the player asks.
