@@ -15,7 +15,7 @@ Atualizado em 2026-12-30, versão 0.3.0. Quem continuar deve atualizar este arqu
 - Criar, importar e conferir mods; PNG para `.tex`.
 - Instalador que desfaz só o que fez.
 - Reconectar e aplicar: trocar mods no meio da partida. Provado no jogo em 30/12/2026, num servidor de teste com senha e num servidor de verdade, na superfície e nas cavernas.
-- Cópia para a Oficina da Steam, com página em 12 idiomas (`oficina/`). Ainda não publicada.
+- Cópia para a Oficina da Steam, com página em 12 idiomas (`oficina/`), publicada em 30/12/2026: item 3866393074.
 
 ## Falta verificar no jogo de verdade
 

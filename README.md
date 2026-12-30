@@ -6,7 +6,7 @@ Gerenciador de mods para *Don't Starve Together*, dentro do próprio jogo, com u
 
 ## Instalar
 
-Pela Oficina da Steam vem só a parte do jogo, sem a busca do Workshop, as versões suas e as IAs. Para ter tudo, instale por aqui; com as duas cópias ligadas, só esta trabalha.
+Pela [Oficina da Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3866393074) vem só a parte do jogo, sem a busca do Workshop, as versões suas e as IAs. Para ter tudo, instale por aqui; com as duas cópias ligadas, só esta trabalha.
 
 1. Baixe o repositório (Code > Download ZIP) e extraia.
 2. Mova a pasta que tem `modinfo.lua` dentro para `Steam\steamapps\common\Don't Starve Together\mods\`.
