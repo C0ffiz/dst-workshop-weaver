@@ -21,6 +21,8 @@ To remove it: run `install-uninstall.bat` and choose Remove, if you used the AI 
 | Page | |
 | --- | --- |
 | **Mods** | Turns mods on and off and configures them, warning you when one needs another. Opens each mod's folder. Tags, groups (that turn on as a whole), favorites, order and notes. Profiles swap the whole set at once, showing what changes first. |
+| **My worlds** | Takes you to another world of yours, even while you are playing. The place you are in is saved first. |
+| **Servers** | Searches the game's servers by name and remembers the ones you have joined, to join without going back to the menu. |
 | **Workshop** | Searches, installs and updates Steam mods without leaving the game. Search uses the companion; without it, it opens in the browser. |
 | **Your versions** | Edits a Workshop mod in a copy of your own and merges the author's updates later, without losing what you changed. Shows the changes line by line and goes back to any saved point. |
 | **Performance** | Measures how much of each frame goes to the engine, the game and each mod, and says what is out of the ordinary. |

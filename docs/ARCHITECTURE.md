@@ -21,6 +21,8 @@ The companion is the same code in two possible processes: the `ww.mjs serve` win
 | `ww_env`, `ww_game` | Talk to `KnownModIndex`, `ShardSaveGameIndex` and `TheSim`. |
 | `ww_actions` | Rules for turning on, turning off, configuring, installing and updating, with dependencies. |
 | `ww_reconnect` | Leaves the server and comes back with the mods changed, or restarts the player's own world. |
+| `ww_worlds` | Goes to another world of the player's, or to a server. |
+| `ww_servers` | The game's server search, and the servers already visited. |
 | `ww_workshop` | Asks the companion for the Workshop search and reads the answer. |
 | `ww_profiler`, `ww_perf`, `ww_drawtest` | Measuring by phase, by mod, by type of object and by drawing. |
 | `ww_session` | Renews the Klei account session when it drops and offers a way out when the change of world hangs on a black screen. |
@@ -72,6 +74,18 @@ Every time the game's scripts restart, it reads the mod list and their settings 
 - **A world the player hosts with caves** is two separate programs that stay on while the game is open, so it works the same, through this computer's address.
 - **A world the player hosts without caves** is the game itself: it saves and asks for a rollback of 0, which starts again from what was just saved.
 - Server Optimizer (`dst-server-turbo`) uses the same file and the same mark, `DST_RECONNECT_HOOKED`, so with both on only one installs the hooks.
+
+## Changing worlds and servers
+
+The game only opens worlds from the creation screen, in the menu. `ww_worlds` follows the same steps from inside a world. Measured in the game on 2026-12-31:
+
+- Inside a world `ShardSaveGameIndex.slots` is empty, but `TheSim:GetSaveFiles()` tells which worlds exist, and `GetShardIndex` reads each one from disk.
+- The creation screen puts what is saved in a table (`cluster_info`) and calls `StartDedicatedServers`. Built here from the same data, the table is the same, field by field.
+- Leaving follows the game's `DoRestart`. If the world has caves, its two programs have to save and close before the next world opens.
+- **From a world without caves to another world of the player's**, it goes through the menu by itself: it writes down which world, restarts, and opens it as soon as the menu shows up. There the game is the server: once it disconnects there is no character, and the next step of the world breaks. Doing it directly, even with no wait at all, closes the game.
+- Times: 16 s to a server, 30 s to a world without caves (56 through the menu), 61 to 85 s to one with caves.
+- The server search works from inside a world: 11,770 servers in 2.6 s. Reading the list takes 83 ms, so it is read once per search.
+- Joining by address does not download mods. The page asks the game for the server's mods and, if one is missing, sends the player to the game's own list.
 
 ## Limits
 

@@ -7,6 +7,9 @@ Tylko klient: działa na twoim komputerze i na każdym serwerze, który pozwala 
 [h1]Zmiana modów w trakcie gry[/h1]
 Grasz na czyimś serwerze i chcesz włączyć lub wyłączyć mod? Zrób to na miejscu i kliknij [b]Połącz i zastosuj[/b]. Wychodzisz i wracasz w to samo miejsce ze zmienionymi modami, w około 20 sekund i bez menu głównego. Działa też z jaskiń i w światach, które hostujesz. Jeśli serwer ma hasło, gra zapyta o nie ponownie; Weaver nigdy go nie zapisuje.
 
+[h1]Zmieniaj światy i serwery[/h1]
+Już grasz i chcesz iść gdzie indziej? [b]Moje światy[/b] przenoszą cię do innego twojego świata, a [b]Serwery[/b] przeszukują serwery gry i pamiętają te, na których już byłeś. Miejsce, w którym jesteś, zostaje zapisane przed wyjściem.
+
 [h1]Co robi[/h1]
 [list]
 [*][b]Mody[/b]: włącza, wyłącza i ustawia, ostrzegając, gdy jeden mod potrzebuje innego. Ulubione, etykiety, notatki, grupy włączane razem i [b]profile[/b], które zmieniają cały zestaw naraz.

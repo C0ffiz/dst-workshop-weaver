@@ -7,6 +7,9 @@ Solo de cliente: funciona en tu ordenador y en cualquier servidor que admita mod
 [h1]Cambiar mods en mitad de la partida[/h1]
 ¿Estás en el servidor de alguien y quieres activar o desactivar un mod? Hazlo ahí mismo y pulsa [b]Reconectar y aplicar[/b]. Sales y vuelves al mismo sitio con los mods ya cambiados, en unos 20 segundos y sin pasar por el menú. También funciona en las cuevas y en los mundos que alojas. Si el servidor tiene contraseña, el juego la pide otra vez; el Weaver nunca la guarda.
 
+[h1]Cambia de mundo y de servidor[/h1]
+¿Ya estás jugando y quieres ir a otro sitio? [b]Mis mundos[/b] te lleva a otro mundo tuyo, y [b]Servidores[/b] busca entre los servidores del juego y recuerda los que ya visitaste. El lugar en el que estás se guarda antes de salir.
+
 [h1]Qué hace[/h1]
 [list]
 [*][b]Mods[/b]: activa, desactiva y configura, con aviso cuando un mod necesita otro. Favoritos, etiquetas, notas, grupos que se activan juntos y [b]perfiles[/b] que cambian todo el conjunto de una vez.

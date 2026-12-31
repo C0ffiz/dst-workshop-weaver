@@ -7,6 +7,9 @@ Client only: it runs on your computer and works on any server that allows client
 [h1]Change mods in the middle of a game[/h1]
 Playing on someone's server and want to turn a mod on or off? Do it right there and click [b]Reconnect and apply[/b]. You leave and come back to the same place with the mods already changed, in about 20 seconds and without the main menu. It works from the caves too, and in the worlds you host. If the server has a password, the game asks for it again; the Weaver never saves it.
 
+[h1]Change worlds and servers[/h1]
+Already playing and want to go somewhere else? [b]My worlds[/b] takes you to another world of yours, and [b]Servers[/b] searches the game's servers and remembers the ones you have joined. Where you are is saved before you leave.
+
 [h1]What it does[/h1]
 [list]
 [*][b]Mods[/b]: turn on, turn off and configure, with a warning when one mod needs another. Favorites, tags, notes, groups that turn on together, and [b]profiles[/b] that swap the whole set at once.

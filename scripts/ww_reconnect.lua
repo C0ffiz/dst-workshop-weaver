@@ -75,7 +75,15 @@ local function session()
     if type(id) == "string" and id ~= "" then
         return id, id == G.call("TheNet", "GetSessionIdentifier")
     end
+    -- um servidor de uma parte só não diz qual é a superfície: é onde se está
+    if world ~= nil and not world:HasTag("cave") then
+        id = G.call("TheNet", "GetSessionIdentifier")
+        if type(id) == "string" and id ~= "" then
+            return id, true
+        end
+    end
 end
+M.session = session
 
 local function same(a, b)
     return a ~= nil and a.ip == b.ip and a.port == b.port and a.net == b.net and a.pass == b.pass
@@ -120,6 +128,9 @@ function M.own_world()
     return world ~= nil and world.ismastersim == true and G.call("TheNet", "IsDedicated") ~= true and G.get("ShardGameIndex") ~= nil
 end
 
+-- os programas de um mundo dele, com cavernas, estão ligados
+function M.hosting() return G.call("TheNet", "GetIsHosting") == true end
+
 function M.can()
     return M.own_world() or G.get("StartNextInstance") ~= nil and G.get("RESET_ACTION") ~= nil and G.get("staticScheduler") ~= nil and M.address() ~= nil
 end
@@ -160,12 +171,15 @@ end
 
 -- ww_try marca que a entrada é nossa: a troca de mundo do próprio jogo fica como sempre foi
 local function enter(to, password, try)
+    try = try or 1
     G.get("StartNextInstance")({
         reset_action = G.get("RESET_ACTION").JOIN_SERVER,
         serverIp = to.ip, serverPort = to.port, serverPassword = password or "", serverNetId = to.net or "",
         ww_try = try,
     })
 end
+
+M.enter = enter
 
 -- a janela de senha do próprio jogo
 function M.ask_password(on_ok, on_cancel)

@@ -7,6 +7,9 @@ Nur Client: läuft auf deinem Computer und auf jedem Server, der Client-Mods erl
 [h1]Mods mitten im Spiel wechseln[/h1]
 Du spielst auf einem fremden Server und willst eine Mod ein- oder ausschalten? Mach es gleich dort und klicke auf [b]Neu verbinden[/b]. Du gehst hinaus und kommst mit den geänderten Mods an dieselbe Stelle zurück, in etwa 20 Sekunden und ohne das Hauptmenü. Das klappt auch in den Höhlen und in den Welten, die du hostest. Hat der Server ein Passwort, fragt das Spiel erneut danach; der Weaver speichert es nie.
 
+[h1]Wechsle Welt und Server[/h1]
+Du spielst schon und willst woandershin? [b]Meine Welten[/b] bringt dich in eine andere deiner Welten, und [b]Server[/b] durchsucht die Server des Spiels und merkt sich die, auf denen du warst. Der Ort, an dem du bist, wird vorher gespeichert.
+
 [h1]Was sie macht[/h1]
 [list]
 [*][b]Mods[/b]: einschalten, ausschalten und einstellen, mit Hinweis, wenn eine Mod eine andere braucht. Favoriten, Etiketten, Notizen, Gruppen, die zusammen angehen, und [b]Profile[/b], die alles auf einmal wechseln.

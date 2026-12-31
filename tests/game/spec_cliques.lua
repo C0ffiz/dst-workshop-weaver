@@ -50,6 +50,14 @@ local function data()
     }
     rep.findings = require("ww_perf").assess(rep)
     app.last_report = rep
+    -- os mundos e os servidores, sem sair de verdade
+    local Worlds, Servers = require("ww_worlds"), require("ww_servers")
+    Worlds.list = function()
+        return { { slot = 1, name = "Um", caves = true, online = true, password = true, mods = 3, missing = {}, day = "Outono dia 2", played = now - 500, current = true },
+            { slot = 2, name = "Dois", caves = false, online = false, mods = 0, missing = {}, day = "Verão dia 9", played = now - 900 } }
+    end
+    Worlds.open, Worlds.join = function() end, function() end
+    Servers.visited = function() return { { id = "a", name = "Casa", ip = "10.0.0.1", port = 1, pass = false, at = now - 60, visited = true } } end
     app:entries(true)
 end
 

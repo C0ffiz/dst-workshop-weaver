@@ -7,6 +7,9 @@ Só de cliente: roda no seu computador e funciona em qualquer servidor que aceit
 [h1]Trocar mods no meio da partida[/h1]
 Está no servidor de alguém e quer ligar ou desligar um mod? Faça ali mesmo e clique em [b]Reconectar e aplicar[/b]. Você sai e volta ao mesmo lugar já com os mods trocados, em uns 20 segundos e sem passar pelo menu. Funciona também nas cavernas e nos mundos que você hospeda. Se o servidor tem senha, o jogo pergunta de novo; o Weaver nunca a guarda.
 
+[h1]Troque de mundo e de servidor[/h1]
+Já está jogando e quer ir para outro lugar? [b]Meus mundos[/b] leva você para outro mundo seu, e [b]Servidores[/b] procura nos servidores do jogo e lembra os que você já visitou. Onde você está é salvo antes de sair.
+
 [h1]O que ele faz[/h1]
 [list]
 [*][b]Mods[/b]: liga, desliga e configura, avisando quando um mod precisa de outro. Favoritos, etiquetas, anotações, grupos que ligam juntos e [b]perfis[/b] que trocam o conjunto inteiro de uma vez.

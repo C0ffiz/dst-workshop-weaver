@@ -7,6 +7,9 @@ Solo client: gira sul tuo computer e funziona su qualsiasi server che accetti mo
 [h1]Cambiare mod a metà partita[/h1]
 Giochi sul server di qualcuno e vuoi attivare o disattivare una mod? Fallo lì stesso e clicca su [b]Riconnetti e applica[/b]. Esci e torni nello stesso posto con le mod già cambiate, in circa 20 secondi e senza passare dal menu. Funziona anche dalle caverne e nei mondi che ospiti. Se il server ha una password, il gioco la chiede di nuovo; il Weaver non la salva mai.
 
+[h1]Cambia mondo e server[/h1]
+Stai già giocando e vuoi andare altrove? [b]I miei mondi[/b] ti porta in un altro tuo mondo, e [b]Server[/b] cerca tra i server del gioco e ricorda quelli che hai già visitato. Il posto in cui sei viene salvato prima di uscire.
+
 [h1]Cosa fa[/h1]
 [list]
 [*][b]Mod[/b]: attiva, disattiva e configura, avvisando quando una mod ne richiede un'altra. Preferite, etichette, note, gruppi che si attivano insieme e [b]profili[/b] che cambiano tutto l'insieme in un colpo.

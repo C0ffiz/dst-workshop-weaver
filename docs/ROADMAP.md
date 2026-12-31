@@ -1,6 +1,6 @@
 # Project status
 
-Updated on 2026-12-30, version 0.3.1. Whoever continues should update this file.
+Updated on 2026-12-31, version 0.4.0. Whoever continues should update this file.
 
 ## Done and tested outside the game
 
@@ -15,6 +15,7 @@ Updated on 2026-12-30, version 0.3.1. Whoever continues should update this file.
 - Creating, importing and checking mods; PNG to `.tex`.
 - An installer that undoes only what it did.
 - Reconnect and apply: changing mods in the middle of a game. Proven in the game on 2026-12-30, on a test server with a password and on a real server, on the surface and in the caves.
+- My worlds and Servers: changing worlds and servers without the menu's screens. Proven in the game on 2026-12-31 between worlds with and without caves, online and offline, and a test server.
 - Steam Workshop copy, with a page in 12 languages (`oficina/`), published on 2026-12-30: item 3866393074.
 
 ## Still to be checked in the real game
@@ -27,7 +28,9 @@ Already seen on the client (2026-12-23): it loads with 46 other mods, the Mods s
 - the game recognizing a newly created version without reopening;
 - the cost of measuring in a large world;
 - the time per mod when one wraps another;
-- Reconnect and apply while on a boat.
+- Reconnect and apply while on a boat;
+- Servers: joining one found by the search, one with a password, and one whose mods are all installed. Only a test server was joined;
+- My worlds: with friends in the world you leave.
 
 ## Ecosystem
 

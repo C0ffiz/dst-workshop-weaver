@@ -16,6 +16,8 @@ local TEMPLATES = require("widgets/redux/templates")
 
 local PAGES = {
     { id = "mods", title = tr("Mods"), hint = tr("Ligar, desligar, organizar e configurar") },
+    { id = "worlds", title = tr("Meus mundos"), hint = tr("Trocar para outro mundo seu, sem voltar ao menu") },
+    { id = "servers", title = tr("Servidores"), hint = tr("Entrar em outro servidor, sem voltar ao menu") },
     { id = "workshop", title = "Workshop", hint = tr("Buscar, instalar e atualizar mods") },
     { id = "versions", title = tr("Versões suas"), hint = tr("Cópias editadas e uniões com atualizações"), companion = true },
     { id = "perf", title = tr("Desempenho"), hint = tr("Medir e descobrir o que pesa") },
@@ -57,7 +59,7 @@ local WeaverScreen = Class(Screen, function(self, app, page)
             items[#items + 1] = { widget = b }
         end
     end
-    self.menu = self.root:AddChild(TEMPLATES.StandardMenu(items, 38, nil, nil, true))
+    self.menu = self.root:AddChild(TEMPLATES.StandardMenu(items, #items > 7 and 33 or 38, nil, nil, true))
     self.menu:SetPosition(-465, -90)
 
     self.apply = self.root:AddChild(TEMPLATES.StandardButton(function() self:Apply() end, tr("Aplicar mudanças"), { 230, 50 }))

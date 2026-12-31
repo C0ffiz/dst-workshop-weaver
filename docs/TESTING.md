@@ -23,6 +23,8 @@ It loads the real scripts of your DST, read straight from `scripts.zip`, with `s
 
 `spec_reconectar.lua` reconnects from someone else's server, from the caves and in the player's own world, with a password, a refusal and a wrong password. The network is fake there: it was proven in the game.
 
+`spec_mundos.lua` changes worlds and servers in every direction and checks what is asked of the engine, in what order, and that no password is written anywhere.
+
 `spec_cliques.lua` clicks on everything, on every page and window, in the menu and in a world, and checks in the compiled code that every name used exists. A new page goes in by itself; it only needs data on screen for the rows to show up.
 
 `spec_oficina.lua` builds the copy that goes to Steam, with only the files `oficina/publicar.py` sends, and goes through it in every language. `spec_oficina_duas.lua` turns both copies on.
@@ -46,10 +48,11 @@ It does not cover the screen, Steam or the world.
 The bench does not replace this. After changing the screens or the hooks:
 
 1. Menu > Mods > turn on Workshop Weaver > Apply. If it says "Crashed! Disabled", turn it on again: that is the mark of the previous crash.
-2. The Workshop Weaver button shows up in the main menu. Open the seven pages.
+2. The Workshop Weaver button shows up in the main menu. Open the nine pages.
 3. With the companion open, Workshop page: search for something and open its page on Steam. Mods page: the folder icon opens the mod's folder. Close the companion: the search says so and offers the browser.
 4. Enter a world. The Weaver key opens and closes it, and does not react with the chat open.
 5. Performance > Measure. It ends by itself and shows the result.
 6. Turn a client mod on or off and use Reconnect and apply: on a server, from the caves, and in a world you host with and without caves.
-7. With the companion open (`install-uninstall.bat`, option 1), write a request on the Assistants page and see it in `state/shared/BOARD.md`.
-8. If something fails: `node workspace/ww.mjs log`.
+7. My worlds: go to a world with caves, to one without, and between two without. Servers: search, join one, and find it under Visited.
+8. With the companion open (`install-uninstall.bat`, option 1), write a request on the Assistants page and see it in `state/shared/BOARD.md`.
+9. If something fails: `node workspace/ww.mjs log`.

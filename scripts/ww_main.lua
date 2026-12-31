@@ -17,6 +17,8 @@ local Dev = require("ww_dev")
 local DrawTest = require("ww_drawtest")
 local Session = require("ww_session")
 local Reconnect = require("ww_reconnect")
+local Worlds = require("ww_worlds")
+local Servers = require("ww_servers")
 local ww_env = require("ww_env")
 local ww_game = require("ww_game")
 
@@ -810,6 +812,8 @@ function Main.start(ctx)
             if ctx.config("MENU_BUTTON") ~= false then
                 app:MenuButton(main)
             end
+            -- a tela ainda não está à frente: espera um instante
+            G.get("staticScheduler"):ExecuteInTime(.5, function() U.safe("abrir o mundo anotado", Worlds.resume) end)
         end)
     end)
 
@@ -817,6 +821,7 @@ function Main.start(ctx)
         U.safe("mundo", function()
             app:EnsureHud()
             app.world_enter = 2
+            G.get("staticScheduler"):ExecuteInTime(6, function() U.safe("anotar o servidor", Servers.note) end)
             local owner = controls.owner
             if owner ~= nil and owner.ListenForEvent ~= nil then
                 owner:ListenForEvent("onremove", function()

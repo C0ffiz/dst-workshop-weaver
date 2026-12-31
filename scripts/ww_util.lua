@@ -2,7 +2,7 @@
 -- Lua 5.1. Carregado por require("ww_util") dentro do mod e pelos testes fora do jogo.
 
 local M = {}
-M.VERSION = "0.3.1"
+M.VERSION = "0.4.0"
 M.GITHUB = "github.com/C0ffiz/dst-workshop-weaver"
 
 M.last_error = nil      -- { label, err, ts } do último erro capturado por safe()
@@ -50,6 +50,12 @@ end
 -- letras acentuadas em UTF-8 ("atenção" vira lixo)
 function M.lower(s)
     return (tostring(s or ""):gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end))
+end
+
+-- Nome de mundo, servidor ou pessoa: tira as marcas invisíveis de direção do texto, que as letras do jogo mostram como "?"
+function M.name(s)
+    s = tostring(s or ""):gsub("\226\128[\139-\143\170-\174]", ""):gsub("\226\129[\160-\169]", ""):gsub("%s+", " ")
+    return M.trim(s)
 end
 
 -- deixa o texto em uma linha só, para listas e títulos
