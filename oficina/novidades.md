@@ -8,6 +8,8 @@ Two new pages, for going somewhere else without the menu's screens, even while y
 
 Reconnect and apply now also works on servers without caves, and is faster: the game restarts once instead of twice.
 
+Fixed in Performance: the result now opens by itself when a measurement in the world ends, and the drawing test no longer says that everything takes 90% of each frame.
+
 ## 0.3.1
 
 Reconnect and apply now also works in the worlds you host. With caves, you leave and come back while your servers stay on, and the game uses the world's own password. Without caves, the world is saved and starts again from the same point.

@@ -367,6 +367,7 @@ function App:stop_measure()
 end
 
 function App:start_drawtest()
+    self.last_clock = nil -- senão o tempo parado desde a última medição entra na conta como um quadro
     local ok, err = DrawTest.start(function(r)
         if r.error ~= nil then
             self:toast(tr("Teste de desenho interrompido: {1}.", r.error), "warn")
@@ -466,6 +467,26 @@ function App:OnKey(key, down)
     end
 end
 
+-- A medição acabou: abre o resultado, como foi prometido. Espera se houver outra tela aberta, texto sendo digitado ou uma luta.
+function App:ShowReport()
+    local fe = G.get("TheFrontEnd")
+    local top = fe ~= nil and fe:GetActiveScreen() or nil
+    if self.screen ~= nil then
+        self.show_report = nil
+        return
+    end
+    if fe == nil or (top ~= nil and top.name ~= "HUD") or fe.textProcessorWidget ~= nil then
+        return
+    end
+    local p = G.get("ThePlayer")
+    local combat = p ~= nil and p.replica ~= nil and p.replica.combat or nil
+    if combat ~= nil and combat.GetTarget ~= nil and combat:GetTarget() ~= nil then
+        return
+    end
+    self.show_report = nil
+    self:open("perf")
+end
+
 ------------------------------------------------------------------
 -- relógio (chamado pelo HUD a cada quadro)
 ------------------------------------------------------------------
@@ -495,6 +516,9 @@ function App:Frame(dt)
                 end
             end
         end)
+    end
+    if self.show_report then
+        U.safe("resultado", self.ShowReport, self)
     end
     U.safe("sessão", self.session.Frame, self.session, dt)
     self.t_poll = self.t_poll + dt

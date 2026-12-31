@@ -164,7 +164,9 @@ T.test("medição no mundo: componentes por tipo, mods e etiqueta na tela", func
     T.ok(cat ~= nil and cat.pct > 5, "estruturas aparecem por tipo")
     T.ok(rep.budget ~= nil and rep.budget.engine_pct > 30)
     task:Cancel()
-    if top() == nil or top().name ~= "WeaverScreen" then app:open("perf") end
+    ENGINE.advance(0.1, 0.0166)
+    T.eq(top() ~= nil and top().name, "WeaverScreen", "o resultado abre sozinho no fim")
+    T.eq(app.last_page, "perf")
     shot("mundo-perf")
 end)
 
@@ -172,6 +174,7 @@ T.test("teste de desenho esconde, mede e devolve tudo", function()
     top():Close()
     local DrawTest = require("ww_drawtest")
     local tree = ent("evergreen", { "tree" })
+    WW_BUSY(65) -- faz mais de um minuto que a última medição acabou
     app:start_drawtest()
     T.ok(DrawTest.running())
     local hidden = false
@@ -185,6 +188,7 @@ T.test("teste de desenho esconde, mede e devolve tudo", function()
     T.ok(tree.entity:IsVisible(), "e voltou")
     T.eq(DrawTest.running(), false)
     T.eq(app.last_draw.rows[1].id, "plant")
+    T.ok(app.last_draw.base_ms < 60, "o tempo parado antes do teste não entra na conta: " .. tostring(app.last_draw.base_ms))
     app:open("perf")
     shot("mundo-perf-desenho")
     top():Close()
