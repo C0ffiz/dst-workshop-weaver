@@ -29,7 +29,7 @@ Already seen on the client (2026-12-23): it loads with 46 other mods, the Mods s
 - the cost of measuring in a large world;
 - the time per mod when one wraps another;
 - Reconnect and apply while on a boat;
-- Servers: joining one found by the search, one with a password, and one whose mods are all installed. Only a test server was joined;
+- Servers: one whose mods are all installed, and one full. The author joined a real server with a password, and a test one was joined with a wrong password first;
 - My worlds: with friends in the world you leave.
 
 ## Ecosystem

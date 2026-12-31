@@ -1,7 +1,7 @@
 -- Meus mundos e Servidores: trocar de mundo e de servidor sem as telas do menu. O motor é de mentira: aqui se confere o que é
 -- pedido a ele, e em que ordem. A troca de verdade foi provada no jogo (docs/TESTING.md).
 
-local app, Worlds, Servers, R
+local app, Worlds, Servers, R, V
 local feitos, filhos, busca, listas, senha = {}, 0, false, {}, false
 local sessao, hospeda, cliente = "S-AQUI", false, true
 local net, sys, sim, usada
@@ -62,7 +62,7 @@ end
 
 T.test("preparo", function()
     boot_game({ enabled = { ["dst-workshop-weaver"] = true, ["workshop-1111"] = true, ["workshop-3333"] = true } })
-    app, Worlds, Servers, R = require("ww_main").app, require("ww_worlds"), require("ww_servers"), require("ww_reconnect")
+    app, Worlds, Servers, R, V = require("ww_main").app, require("ww_worlds"), require("ww_servers"), require("ww_reconnect"), require("ww_travel")
     open_menu()
     TheFrontEnd:PopScreen()
     net, sim = getmetatable(TheNet).__index, getmetatable(TheSim).__index
@@ -89,6 +89,8 @@ T.test("preparo", function()
     net.GetChildProcessStatus = function() return filhos end
     net.GetChildProcessError = function() return false end
     net.SetServerPlaystyle = function() end
+    net.JoinServerResponse = function() end
+    net.SendRemoteExecute = function(_, s) T.eq(s, "c_shutdown(true)") fez("pediu") end
     net.SetCheckVersionOnQuery = function(_, v) T.eq(v, true) end
     net.SearchServers = function() busca = true fez("buscou") end
     net.IsSearchingServers = function() return busca end
@@ -109,10 +111,14 @@ T.test("preparo", function()
         fez(p.reset_action == RESET_ACTION.JOIN_SERVER and "entra " .. p.serverIp .. ":" .. p.serverPort or p.reset_action == RESET_ACTION.LOAD_SLOT and "abre" .. p.save_slot or "menu")
         usada = p.serverPassword
     end
-    rawset(_G, "ShowLoading", function() end)
+    net.StartClient = function(_, ip, port, _, senha_usada) fez("direto " .. ip .. ":" .. port) usada = senha_usada return true end
     rawset(_G, "DoWorldOverseerShutdown", function() end)
     SerializeUserSession = function() fez("mapa") end
     GetDefaultServerData = function() return {} end
+    -- a tela de carregamento do próprio jogo; as dicas dela leem as teclas, que aqui não existem
+    TheLoadingTips.PickLoadingTip = function() end
+    rawset(_G, "global_loading_widget", require("widgets/redux/loadingwidget")())
+    global_loading_widget:SetHAnchor(ANCHOR_LEFT) global_loading_widget:SetVAnchor(ANCHOR_BOTTOM) global_loading_widget:SetScaleMode(SCALEMODE_PROPORTIONAL)
     app:entries(true)
 end)
 
@@ -132,45 +138,105 @@ T.test("de um servidor para um mundo com cavernas: sai, liga, espera os dois pro
     top().page:Select(1)
     botao(top(), "Ir para este mundo").onclick()
     shot("mundos-confirmar")
+    T.ok(mostra(top(), "Ilha dos Amigos") and mostra(top(), "Outono dia 12"), "não diz qual mundo é")
     T.eq(#feitos, 0, "saiu sem confirmar")
     botao(top(), "Ir").onclick()
-    T.eq(tudo(), "mapa saiu")
-    ENGINE.advance(R.WAIT + .1)
+    T.eq(top().name, "WeaverTravel") T.eq(#feitos, 0, "a tela tem de aparecer antes de o jogo parar para salvar")
+    T.eq(global_loading_widget.shown, true) T.ok(mostra(global_loading_widget, "Salvando e saindo."))
+    shot("indo-salvando")
+    ENGINE.advance(.6)
     T.eq(tudo(), "mapa saiu mods1 ligou1")
     T.eq(sys.ficha.settings.NETWORK.cluster_name, "Ilha dos Amigos") T.eq(sys.ficha.settings.NETWORK.cluster_password, "segredo-de-teste")
     T.eq(sys.ficha.settings.NETWORK.lan_only_cluster, "true") T.eq(sys.ficha.settings.NETWORK.offline_cluster, "true")
     T.ok(sys.ficha.world1gen:find("Master", 1, true) and sys.ficha.world2gen:find("Caves", 1, true), "opções trocadas")
     ENGINE.advance(3)
     T.eq(tudo(), "mapa saiu mods1 ligou1", "entrou antes da hora")
+    ENGINE.advance(20)
+    T.ok(global_loading_widget.shown and global_loading_widget.is_enabled, "o carregamento se escondeu sozinho")
+    T.ok(mostra(global_loading_widget, "Ligando a superfície e as cavernas."))
+    shot("indo-ligando")
     filhos = 3
     ENGINE.advance(1)
-    T.eq(tudo(), "mapa saiu mods1 ligou1 entra 127.0.0.1:10999")
+    T.eq(tudo(), "mapa saiu mods1 ligou1 direto 127.0.0.1:10999")
     T.eq(usada, "segredo-de-teste")
+    T.ok(mostra(global_loading_widget, "Entrando no mundo."))
+    shot("indo-entrando")
+    -- só uma tela: a janela "Conectando" do jogo não entra por cima
+    ShowConnectingToGamePopup()
+    T.eq(top().name, "WeaverTravel")
+    -- mas um aviso dele aparece, e o carregamento sai da frente
+    local K = require("ww_ui")
+    K.popup("Aviso", "do jogo")
+    T.eq(global_loading_widget.shown, false, "taparia o aviso")
+    TheFrontEnd:PopScreen()
+    T.eq(global_loading_widget.shown, true, "não voltou")
+end)
+
+T.test("clicar de novo não recomeça nada, e nenhuma tecla passa para o jogo", function()
+    local antes = tudo()
+    T.eq(Worlds.open(2), false)
+    Worlds.join({ ip = "10.1.1.1", port = 11000, net = "", pass = true })
+    app:open("worlds")
+    T.eq(top().name, "WeaverTravel")
+    T.eq(top():OnControl(CONTROL_CANCEL, false), true, "não dá para desistir já entrando") T.eq(top():OnControl(CONTROL_ACCEPT, false), true)
+    ENGINE.advance(3)
+    T.eq(tudo(), antes)
+    V.stop()
+end)
+
+T.test("cancelar enquanto liga: desliga os programas e vai ao menu, sem entrar depois", function()
+    feitos, filhos = {}, 0
+    Worlds.open(1)
+    top():OnControl(CONTROL_CANCEL, false) -- no meio de um salvamento não
+    ENGINE.advance(1)
+    T.eq(tudo(), "mapa saiu mods1 ligou1")
+    filhos = 1
+    top():OnControl(CONTROL_CANCEL, false)
+    ENGINE.advance(5)
+    T.ok(mostra(global_loading_widget, "Cancelando. O mundo só fecha depois que termina de ligar."))
+    T.eq(tudo(), "mapa saiu mods1 ligou1", "mandou fechar no meio: o jogo congela até o mundo terminar de ligar")
+    filhos = 3
+    ENGINE.advance(2)
+    T.eq(tudo(), "mapa saiu mods1 ligou1 fechou saiu menu")
+    T.eq(global_loading_widget.shown, false) T.ok(rawget(global_loading_widget, "OnUpdate") == nil, "não devolveu a peça do jogo")
+    filhos = 0
 end)
 
 T.test("de um mundo com cavernas para um sem: os programas fecham antes de abrir o outro", function()
     feitos, hospeda, sessao = {}, true, "S-1"
     sys.StopDedicatedServers = function() fez("fechou") end -- demoram a fechar
+    filhos = 3
     Worlds.open(2)
+    ENGINE.advance(.3)
+    -- a parte em que ele está fecha sozinha, e a queda da conexão que vem disso não vira aviso
+    T.eq(tudo(), "mapa pediu")
+    OnNetworkDisconnect("ID_CONNECTION_LOST", true)
+    T.eq(top().name, "WeaverTravel")
     ENGINE.advance(3)
-    T.eq(tudo(), "mapa saiu fechou", "não esperou fechar")
+    T.eq(tudo(), "mapa pediu saiu saiu fechou", "não esperou fechar")
     filhos = 0
     ENGINE.advance(3)
-    T.eq(tudo(), "mapa saiu fechou mods2 ligou2 ficha2 abre2")
+    T.eq(tudo(), "mapa pediu saiu saiu fechou mods2 ligou2 ficha2 abre2")
     T.eq(sys.ficha.world2gen, "")
+    V.stop()
 end)
 
 T.test("de um mundo sem cavernas: salva, vai ao menu e abre sozinho, uma vez só", function()
     feitos, hospeda, sessao, cliente, TheWorld.ismastersim = {}, false, "S-2", false, true
     Worlds.open(1)
+    shot("indo-pelo-menu")
+    ENGINE.advance(.3)
     T.eq(tudo(), "despediu salvou saiu menu", "não pode esperar nada depois de sair")
+    V.stop()
     local mundo = TheWorld
     TheWorld, feitos, filhos = nil, {}, 0
     T.eq(Worlds.resume(), true)
+    ENGINE.advance(.2)
     T.eq(tudo(), "mods1 ligou1")
     filhos = 3
     ENGINE.advance(1)
-    T.eq(tudo(), "mods1 ligou1 entra 127.0.0.1:10999")
+    T.eq(tudo(), "mods1 ligou1 direto 127.0.0.1:10999")
+    V.stop()
     feitos = {}
     T.eq(Worlds.resume(), false, "abriria de novo a cada volta ao menu")
     ENGINE.storage.ww_next_world = "1 " .. (os.time() - 4000)
@@ -182,7 +248,9 @@ end)
 T.test("para um servidor, de um mundo sem cavernas: salva e entra na hora", function()
     feitos = {}
     Worlds.join({ ip = "10.1.1.1", port = 11000, net = "x", pass = false })
-    T.eq(tudo(), "despediu salvou saiu entra 10.1.1.1:11000")
+    ENGINE.advance(.2)
+    T.eq(tudo(), "despediu salvou saiu entra 10.1.1.1:11000", "sem o personagem, o jogo quebra se o mundo der mais um passo: só recomeçando")
+    V.stop()
     cliente, TheWorld.ismastersim, sessao = true, false, "S-AQUI"
 end)
 
@@ -194,6 +262,7 @@ T.test("se os programas não ligam, sobra o aviso do jogo, e não uma tela preta
     Worlds.open(1)
     ENGINE.advance(R.WAIT + 1)
     T.eq(aviso, "ID_DST_DEDICATED_SERVER_STARTUP_FAILED")
+    V.stop()
     OnNetworkDisconnect = antes
 end)
 
@@ -270,9 +339,17 @@ T.test("com senha: pede antes de sair, e cancelar fica no mundo", function()
     Worlds.join({ ip = "10.2.0.3", port = 10999, net = "", pass = true })
     top().edit_text:SetString("segredo-de-teste")
     botao(top(), STRINGS.UI.SERVERLISTINGSCREEN.JOIN).onclick()
-    ENGINE.advance(R.WAIT + .2)
-    T.eq(tudo(), "mapa saiu entra 10.2.0.3:10999")
+    ENGINE.advance(.6)
+    T.eq(tudo(), "mapa saiu direto 10.2.0.3:10999")
     T.eq(usada, "segredo-de-teste")
+    shot("entrando-servidor")
+    -- senha errada: pergunta de novo, por cima da tela
+    OnNetworkDisconnect("ID_INVALID_PASSWORD", true)
+    T.eq(top().name, "InputDialogScreen")
+    top().edit_text:SetString("segredo-de-teste-2")
+    botao(top(), STRINGS.UI.SERVERLISTINGSCREEN.JOIN).onclick()
+    T.eq(usada, "segredo-de-teste-2")
+    V.stop()
 end)
 
 T.test("nenhuma senha foi parar em arquivo ou no registro", function()

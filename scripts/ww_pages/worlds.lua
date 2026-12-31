@@ -72,7 +72,6 @@ return function(app, root, screen)
                 parts[#parts + 1] = tr("Quem está jogando com você agora é desconectado.")
             end
         end
-        parts[#parts + 1] = w.caves and tr("Com cavernas, leva perto de um minuto e meio: o jogo liga dois programas.") or tr("Leva de meio minuto a um minuto.")
         return table.concat(parts, " ")
     end
 
@@ -111,10 +110,11 @@ return function(app, root, screen)
             screen:Close()
             return Worlds.open(w.slot)
         end
-        K.confirm(tr("Ir para {1}?", U.truncate(w.name, 40)), what(w), tr("Ir"), function()
+        -- o nome vai no texto: no título um nome longo é cortado, e dois mundos podem ter o mesmo, por isso o dia
+        K.confirm(tr("Ir para este mundo?"), w.name .. (w.day ~= nil and w.day ~= "" and "\n" .. w.day or "") .. "\n\n" .. what(w), tr("Ir"), function()
             screen:Close()
             Worlds.open(w.slot)
-        end)
+        end, "big")
     end
 
     function page:Refresh()

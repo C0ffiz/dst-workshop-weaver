@@ -19,18 +19,15 @@ local tr = require("ww_lang").tr
 local G = require("ww_g")
 local U = require("ww_util")
 local Reconnect = require("ww_reconnect")
+local Travel = require("ww_travel")
 
 -- quantos segundos esperar os programas fecharem e abrirem, e por quanto tempo vale o mundo anotado para abrir no menu
-local M = { STOP = 60, START = 240, FRESH = 180 }
+local M = { STOP = 60, START = 240, FRESH = 180, CLOSE = 1.5 }
 local FILE = "ww_next_world"
 
 local function index() return G.get("ShardSaveGameIndex") end
 local function net() return G.get("TheNet") end
 local function system() return G.get("TheSystemService") end
-
-local function later(seconds, fn)
-    G.get("staticScheduler"):ExecuteInTime(seconds, function() U.safe("trocar de mundo", fn) end)
-end
 
 ------------------------------------------------------------------
 -- os mundos deste PC
@@ -145,26 +142,27 @@ end
 -- sair daqui
 ------------------------------------------------------------------
 
+local later = Travel.later
+
 -- Salva o que for preciso, desconecta e chama fn quando este PC estiver livre. Num mundo sem cavernas, fn tem de trocar de
 -- instância na hora, sem esperar por nada.
-local function leave(fn)
+local function leave(fn, wait)
     local world, player, hosting = G.get("TheWorld"), G.get("ThePlayer"), net():GetIsHosting() == true
-    pcall(G.get("ShowLoading"))
+    wait = wait or .2
     local function out()
         net():Disconnect(true)
         if not hosting then
-            return later(Reconnect.WAIT, fn)
+            return later(wait, fn)
         end
-        system():StopDedicatedServers(true) -- salvam e fecham
-        local waited = 0
+        system():StopDedicatedServers(true) -- salvam e fecham, e o jogo fica parado esperando
+        local begun = G.get("GetStaticTime")()
         local function check()
-            if net():GetChildProcessStatus() == 0 or waited >= M.STOP then
-                return later(Reconnect.WAIT, fn)
+            if net():GetChildProcessStatus() == 0 or G.get("GetStaticTime")() - begun >= M.STOP then
+                return later(wait, fn)
             end
-            waited = waited + 1
-            later(1, check)
+            later(.1, check)
         end
-        later(1, check)
+        check()
     end
     if world == nil then
         out()
@@ -182,7 +180,17 @@ local function leave(fn)
         if player ~= nil then
             pcall(G.get("SerializeUserSession"), player) -- o mapa já visto
         end
-        out()
+        if not hosting then
+            return out()
+        end
+        -- A parte do mundo em que ele está salva e fecha sozinha, com a tela viva. Sobra a outra para esperar parado: uns 2 s em
+        -- vez de 3 a 5. O pedido precisa de um instante para chegar antes de sair.
+        Reconnect.closing()
+        net():SendRemoteExecute("c_shutdown(true)")
+        later(.3, function()
+            net():Disconnect(true)
+            later(M.CLOSE, out)
+        end)
     end
 end
 
@@ -192,8 +200,34 @@ end
 
 -- Se algo der errado depois de já ter saído, sobra o menu, com o aviso do próprio jogo.
 local function failed()
+    Reconnect.leaving = false
     pcall(function() system():StopDedicatedServers() end)
+    if G.get("TheWorld") == nil then
+        Travel.stop() -- num mundo ela fica atrás do aviso, que leva ao menu; no menu, taparia tudo
+    end
     G.get("OnNetworkDisconnect")("ID_DST_DEDICATED_SERVER_STARTUP_FAILED", true, false)
+end
+
+-- Desistir enquanto o mundo novo liga, ou o servidor não responde: o antigo já foi salvo e fechado, então sobra o menu.
+-- Um programa que ainda está ligando só fecha quando termina, e quem pede fica parado esperando: o jogo congelou por 31 s
+-- (31/12/2026). Por isso primeiro esperamos ele terminar, com a tela viva.
+local function cancel()
+    local begun = G.get("GetStaticTime")()
+    Travel.say(net():GetChildProcessStatus() ~= 0 and tr("Cancelando. O mundo só fecha depois que termina de ligar.") or tr("Cancelando."))
+    local function check()
+        local status = net():GetChildProcessStatus()
+        if status ~= 0 and status ~= 3 and not net():GetChildProcessError() and G.get("GetStaticTime")() - begun < M.START then
+            return later(.25, check)
+        end
+        system():StopDedicatedServers()
+        net():JoinServerResponse(true)
+        net():Disconnect(false)
+        Travel.stop()
+        if G.get("TheWorld") ~= nil then
+            G.get("StartNextInstance")()
+        end
+    end
+    check()
 end
 
 local function launch(slot)
@@ -211,17 +245,18 @@ local function launch(slot)
             return failed()
         end
         if caves then
-            local waited = 0
+            local begun = G.get("GetStaticTime")()
             local function check()
+                local waited = G.get("GetStaticTime")() - begun
                 if net():GetChildProcessError() or waited >= M.START then
                     return failed()
                 elseif net():GetChildProcessStatus() == 3 then -- prontos para receber gente
-                    return Reconnect.enter({ ip = G.get("DEFAULT_JOIN_IP"), port = 10999, net = "" }, data.password or "")
+                    Travel.step(3)
+                    return later(.1, function() Reconnect.connect({ ip = G.get("DEFAULT_JOIN_IP"), port = 10999, net = "" }, data.password or "") end)
                 end
-                waited = waited + .5
-                later(.5, check)
+                later(.25, check)
             end
-            return later(.5, check)
+            return later(.25, check)
         end
         index().slot_cache[slot] = nil
         local own = index():GetShardIndex(slot, "Master", true)
@@ -236,25 +271,51 @@ local function launch(slot)
 end
 
 local function try_launch(slot)
-    if not U.safe("abrir mundo", launch, slot) then
-        failed()
-    end
-end
-
-function M.open(slot)
-    if G.get("TheWorld") == nil then -- já no menu
-        pcall(G.get("ShowLoading"))
-        return try_launch(slot)
-    elseif not Reconnect.own_world() then
-        return leave(function() try_launch(slot) end)
-    end
-    G.get("TheSim"):SetPersistentString(FILE, tostring(slot) .. " " .. tostring(os.time()), false, function()
-        leave(function() G.get("StartNextInstance")() end)
+    Travel.step(2)
+    later(.1, function()
+        if not U.safe("abrir mundo", launch, slot) then
+            failed()
+        end
     end)
 end
 
--- Chamada quando o menu do jogo aparece: abre o mundo que ficou anotado. true = está abrindo
-function M.resume()
+-- o carregamento, com as etapas do que vai acontecer
+local function show(slot)
+    local saving = net():GetIsHosting() == true and tr("Salvando e fechando o mundo de agora.") or tr("Salvando e saindo.")
+    local steps = { { G.get("TheWorld") ~= nil and saving or tr("Abrindo o mundo.") } }
+    if slots()[slot] == true and not Reconnect.own_world() then
+        steps[2] = { tr("Ligando a superfície e as cavernas."), cancel = true, quiet = true }
+        steps[3] = { tr("Entrando no mundo.") }
+    else
+        steps[2] = { tr("Abrindo o mundo.") }
+    end
+    return Travel.start({ steps = steps, cancel = cancel })
+end
+
+-- false = já há uma troca em andamento
+function M.open(slot)
+    if not show(slot) then
+        return false
+    end
+    -- a tela precisa de um quadro para aparecer antes de o jogo parar para salvar
+    later(.1, function()
+        if G.get("TheWorld") == nil then -- já no menu
+            return try_launch(slot)
+        elseif not Reconnect.own_world() then
+            return leave(function() try_launch(slot) end)
+        end
+        Travel.step(2)
+        later(.1, function()
+            G.get("TheSim"):SetPersistentString(FILE, tostring(slot) .. " " .. tostring(os.time()), false, function()
+                leave(function() G.get("StartNextInstance")() end)
+            end)
+        end)
+    end)
+    return true
+end
+
+-- o mundo que ficou anotado para abrir ao chegar no menu
+function M.noted()
     local slot
     G.get("TheSim"):GetPersistentString(FILE, function(ok, text)
         local n, at = tostring(ok and text or ""):match("^(%d+) (%d+)$")
@@ -262,12 +323,19 @@ function M.resume()
             slot = tonumber(n)
         end
     end)
+    return slot
+end
+
+-- Chamada quando o menu do jogo aparece: abre o mundo anotado. true = está abrindo
+function M.resume()
+    local slot = M.noted()
     if slot == nil then
         return false
     end
     G.get("TheSim"):ErasePersistentString(FILE)
-    pcall(G.get("ShowLoading"))
-    try_launch(slot)
+    if show(slot) then
+        try_launch(slot)
+    end
     return true
 end
 
@@ -275,12 +343,30 @@ end
 -- entrar num servidor
 ------------------------------------------------------------------
 
--- to = { ip, port, net, pass = tem senha }. Pede a senha antes de sair: quem cancelar continua no mundo.
+-- to = { ip, port, net, pass = tem senha, name }. Pede a senha antes de sair: quem cancelar continua no mundo.
 function M.join(to)
     local function go(password)
-        leave(function() Reconnect.enter(to, password) end)
+        local own, hosting = Reconnect.own_world(), net():GetIsHosting() == true
+        local steps = { { hosting and tr("Salvando e fechando o mundo de agora.") or G.get("TheWorld") ~= nil and tr("Salvando e saindo.") or tr("Conectando ao servidor.") },
+            { tr("Conectando ao servidor."), cancel = not own } }
+        if not Travel.start({ steps = steps, cancel = cancel }) then
+            return
+        end
+        later(.1, function()
+            local here = Reconnect.address()
+            local same = here ~= nil and here.ip == to.ip and here.port == to.port -- ele ainda guarda o personagem por um instante
+            leave(function()
+                Travel.step(2)
+                if own then
+                    return Reconnect.enter(to, password)
+                end
+                Reconnect.connect(to, password)
+            end, same and Reconnect.WAIT or nil)
+        end)
     end
-    if to.pass then
+    if Travel.busy() then
+        return
+    elseif to.pass then
         Reconnect.ask_password(go)
     else
         go("")

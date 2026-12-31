@@ -34,7 +34,7 @@ The Weaver also renews the Klei account session when it expires in the middle of
 
 Client and server mods are shown apart. Server mods are turned on per world, in the worlds you host. Changes apply when the menu or the world reloads: the game does not swap mods with a world open. **Reconnect and apply** does that without the menu:
 
-- On someone else's server, or in a world you host with caves: you leave and come back to the same place, in about 20 seconds. It works from the caves too. If there is a password, the game's own window asks for it again; the Weaver does not save it.
+- On someone else's server, or in a world you host with caves: you leave and come back to the same place, in 10 to 20 seconds. It works from the caves too. If there is a password, the game's own window asks for it again; the Weaver does not save it.
 - In a world you host without caves: the world is saved and starts again from that point.
 
 ## Companion and AIs (optional)

@@ -11,7 +11,7 @@
 -- * O endereço da superfície só se vê de lá, e some depois de uma reconexão. Por isso ele fica
 --   guardado pela sessão da superfície, que o jogo informa também nas cavernas. A senha nunca: ela
 --   só passa do teclado para o jogo, como na janela dele, e some no recomeço seguinte.
--- * No meio da partida o c_connect recusa; ele só vale no menu.
+-- * No meio da partida o c_connect recusa: é só uma trava dele. O pedido que ele faz ao motor funciona (connect, abaixo).
 --
 -- No mundo que o próprio jogador hospeda:
 -- * Com cavernas, a superfície e as cavernas são dois programas à parte, que continuam ligados enquanto
@@ -21,6 +21,8 @@
 
 local U = require("ww_util")
 local G = require("ww_g")
+local Travel = require("ww_travel")
+local tr = require("ww_lang").tr
 
 local M = {}
 
@@ -181,6 +183,65 @@ end
 
 M.enter = enter
 
+-- Entra sem recomeçar o jogo antes. O enter acima faz como o jogo ao trocar de mundo: recomeça os scripts, conecta, e recomeça de
+-- novo para abrir o mundo, com a imagem parada nas duas vezes. O menu conecta direto, e de dentro de um mundo também funciona,
+-- desde que já desconectado e que o mundo de antes não seja do próprio jogo (own_world). Se for recusado, vai pelo enter.
+local trying
+local connect
+
+local hooked
+local function hook()
+    if hooked then
+        return
+    end
+    hooked = true
+    local popup = G.get("ShowConnectingToGamePopup")
+    G.set("ShowConnectingToGamePopup", function(...)
+        if not Travel.busy() then -- a tela de carregamento já diz isso
+            return popup(...)
+        end
+    end)
+    local refused = G.get("OnNetworkDisconnect")
+    G.set("OnNetworkDisconnect", function(message, ...)
+        local t = trying
+        trying = nil
+        if t == nil then
+            if M.leaving then -- o mundo dele fechou porque nós pedimos
+                return
+            end
+            return refused(message, ...)
+        elseif message == "ID_INVALID_PASSWORD" then
+            local args, n = { ... }, select("#", ...)
+            local ok = pcall(M.ask_password, function(typed) connect(t.to, typed, t.try) end, function() refused(message, unpack(args, 1, n)) end)
+            if ok then
+                return
+            end
+            return refused(message, ...)
+        elseif message == "ID_DST_INCOMING_CONNECTIONS_DISABLED" and t.try < M.TRIES then
+            return later(M.RETRY, function() connect(t.to, t.password, t.try + 1) end)
+        end
+        print("[WW] a entrada direta falhou (" .. tostring(message) .. "); tentando como o jogo faz")
+        later(0, function() enter(t.to, t.password) end)
+    end)
+end
+
+-- daqui até a próxima entrada, a queda da conexão é a que nós pedimos
+function M.closing()
+    hook()
+    M.leaving, trying = true, nil
+end
+
+function connect(to, password, try)
+    hook()
+    M.leaving = false
+    trying = { to = to, password = password or "", try = try or 1 }
+    if not G.get("TheNet"):StartClient(to.ip, to.port, nil, password or "", to.net or "") then
+        trying = nil
+        return enter(to, password)
+    end
+end
+M.connect = connect
+
 -- a janela de senha do próprio jogo
 function M.ask_password(on_ok, on_cancel)
     local screen_class = require("screens/redux/inputdialog")
@@ -218,16 +279,18 @@ function M.ask_password(on_ok, on_cancel)
 end
 
 local function leave(to, password)
-    local player = G.get("ThePlayer")
-    local show, save = G.get("ShowLoading"), G.get("SerializeUserSession")
-    if show ~= nil then
-        pcall(show)
-    end
-    if player ~= nil and save ~= nil then
-        pcall(save, player) -- guarda o mapa já visto, como o jogo faz ao trocar de mundo
-    end
-    G.get("TheNet"):Disconnect(true)
-    later(M.WAIT, function() enter(to, password, 1) end)
+    Travel.start({ steps = { { tr("Salvando e saindo.") }, { tr("Conectando ao servidor.") } } })
+    later(.1, function() -- a tela aparece antes de o jogo parar para salvar
+        local player, save = G.get("ThePlayer"), G.get("SerializeUserSession")
+        if player ~= nil and save ~= nil then
+            pcall(save, player) -- guarda o mapa já visto, como o jogo faz ao trocar de mundo
+        end
+        G.get("TheNet"):Disconnect(true)
+        later(M.WAIT, function()
+            Travel.step(2)
+            connect(to, password, 1)
+        end)
+    end)
 end
 
 -- Pede a senha antes de sair: quem cancelar continua no mundo. before(continuar) grava o que faltar.
@@ -263,11 +326,6 @@ end
 -- Chamada ao carregar o mod, no menu e no mundo.
 function M.install()
     read()
-    if rawget(_G, MARK) then
-        return
-    end
-    rawset(_G, MARK, true)
-
     local set, actions = G.get("Settings"), G.get("RESET_ACTION")
     local joining = type(set) == "table" and actions ~= nil and set.reset_action == actions.JOIN_SERVER
 
@@ -303,6 +361,12 @@ function M.install()
         later(5, M.address) -- já no mundo, anota de quem é o endereço
     end
 
+    -- Insistir quando o servidor recusa é o mesmo nos dois mods: só um põe este gancho. Anotar o endereço, acima, é só daqui: com
+    -- a marca valendo para os dois, quem tinha o Otimizador do Cliente ficava sem a anotação e voltava ao servidor errado.
+    if rawget(_G, MARK) then
+        return
+    end
+    rawset(_G, MARK, true)
     local refused = G.get("OnNetworkDisconnect")
     if not joining or set.ww_try == nil or type(refused) ~= "function" then
         return

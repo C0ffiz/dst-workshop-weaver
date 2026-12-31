@@ -138,7 +138,7 @@ return function(app, root, screen)
             Worlds.join(s)
         end
         if in_world then
-            K.confirm(tr("Entrar em {1}?", U.truncate(s.name, 40)), what(s), tr("Entrar"), join)
+            K.confirm(tr("Entrar neste servidor?"), s.name .. "\n\n" .. what(s), tr("Entrar"), join, "big")
         else
             join()
         end

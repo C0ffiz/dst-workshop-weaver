@@ -430,8 +430,8 @@ function K.popup(title, body, buttons, long)
     return s
 end
 
-function K.confirm(title, body, yes, fn)
-    return K.popup(title, body, { { yes, fn }, { tr("Cancelar") } })
+function K.confirm(title, body, yes, fn, size)
+    return K.popup(title, body, { { yes, fn }, { tr("Cancelar") } }, size)
 end
 
 -- Um erro do Weaver dentro de um clique, de uma tecla ou de um quadro não pode fechar o

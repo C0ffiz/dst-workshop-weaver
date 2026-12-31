@@ -19,6 +19,7 @@ local Session = require("ww_session")
 local Reconnect = require("ww_reconnect")
 local Worlds = require("ww_worlds")
 local Servers = require("ww_servers")
+local Travel = require("ww_travel")
 local ww_env = require("ww_env")
 local ww_game = require("ww_game")
 
@@ -92,7 +93,7 @@ end
 
 function App:open(page)
     local fe = G.get("TheFrontEnd")
-    if fe == nil then
+    if fe == nil or Travel.busy() then
         return
     end
     if self.screen ~= nil then
@@ -811,6 +812,9 @@ function Main.start(ctx)
             ww_game.workshop_query()
             if ctx.config("MENU_BUTTON") ~= false then
                 app:MenuButton(main)
+            end
+            if Worlds.noted() ~= nil then
+                Travel.cover() -- de passagem: o menu nem aparece
             end
             -- a tela ainda não está à frente: espera um instante
             G.get("staticScheduler"):ExecuteInTime(.5, function() U.safe("abrir o mundo anotado", Worlds.resume) end)

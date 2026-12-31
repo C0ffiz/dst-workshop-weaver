@@ -52,6 +52,8 @@ T.test("num servidor de outra pessoa, o botão vira Reconectar e aplicar", funct
     net.GetIsHosting = function() return false end
     net.Disconnect = function() left = left + 1 end
     StartNextInstance = function(p) started[#started + 1] = p end
+    net.StartClient = function(_, ip, port, _, pass) started[#started + 1] = { direto = true, serverIp = ip, serverPort = port, serverPassword = pass } return true end
+    net.GetServerName = function() return "Mundo dos Amigos" end
     rawset(_G, "ShowLoading", function() end)
     SerializeUserSession = function() saves = saves + 1 end
     T.ok(not R.can(), "sem endereço não dá")
@@ -72,13 +74,23 @@ end)
 T.test("sem senha: grava, sai, espera e só então pede para entrar", function()
     top():Apply()
     button(top(), "Reconectar").onclick()
+    T.eq(top().name, "WeaverTravel", "sem tela de carregamento")
+    ENGINE.advance(.15)
     T.eq(left, 1) T.eq(saves, 1, "mapa guardado")
     T.eq(#started, 0, "pediu para entrar sem esperar")
+    shot("reconectar-voltando")
     ENGINE.advance(R.WAIT + 0.2)
     T.eq(#started, 1)
     local p = started[1]
-    T.eq(p.serverIp .. ":" .. p.serverPort, "10.0.0.7:10999") T.eq(p.serverPassword, "") T.eq(p.ww_try, 1)
-    T.eq(p.reset_action, RESET_ACTION.JOIN_SERVER)
+    T.eq(p.serverIp .. ":" .. p.serverPort, "10.0.0.7:10999") T.eq(p.serverPassword, "") T.eq(p.direto, true, "recomeçou o jogo à toa")
+    -- ainda guardam o personagem dele: insiste; e se der outro erro, vai como o jogo faz
+    OnNetworkDisconnect("ID_DST_INCOMING_CONNECTIONS_DISABLED", true)
+    ENGINE.advance(R.RETRY + .2)
+    T.eq(#started, 2) T.eq(started[2].direto, true)
+    OnNetworkDisconnect("ID_CONNECTION_ATTEMPT_FAILED", true)
+    ENGINE.advance(.1)
+    T.eq(#started, 3) T.eq(started[3].reset_action, RESET_ACTION.JOIN_SERVER) T.eq(started[3].ww_try, 1)
+    require("ww_travel").stop()
     T.ok(ENGINE.storage.reconnect_address:find("10.0.0.7", 1, true), "guardou o endereço")
 end)
 
@@ -100,6 +112,7 @@ T.test("com senha: pede antes de sair, cancelar fica no mundo, e ela não é gua
     button(top(), S.JOIN).onclick()
     ENGINE.advance(R.WAIT + 0.2)
     T.eq(started[1].serverPassword, "segredo-de-teste")
+    require("ww_travel").stop()
     for nome, texto in pairs(ENGINE.storage) do
         T.ok(not tostring(texto):find("segredo-de-teste", 1, true), "a senha foi parar em " .. nome)
     end
@@ -159,6 +172,7 @@ T.test("no mundo que ele hospeda, com cavernas: volta pelo endereço deste compu
     ENGINE.advance(R.WAIT + 0.2)
     T.eq(started[1].serverPassword, "senha-do-dono")
     T.eq(started[1].serverIp .. ":" .. started[1].serverPort, "127.0.0.1:10999")
+    require("ww_travel").stop()
     T.ok(not ENGINE.storage.reconnect_address:find("senha-do-dono", 1, true), "guardou a senha")
     rawset(_G, "ShardSaveGameIndex", was)
     net.GetIsHosting = function() return false end
@@ -232,8 +246,8 @@ T.test("a troca de mundo do próprio jogo e os outros erros ficam como sempre fo
 end)
 
 -- o c_connect do jogo nasce depois dos mods e chama TheNet:StartClient: é ali que o mod escuta
-T.test("quem entra pelo console do menu também pode reconectar", function()
-    rawset(_G, "DST_RECONNECT_HOOKED", nil)
+T.test("quem entra pelo console do menu também pode reconectar, mesmo com o Otimizador do Cliente ligado antes", function()
+    rawset(_G, "DST_RECONNECT_HOOKED", true)
     Settings = {}
     local net = getmetatable(TheNet).__index
     net.StartClient = function() return true end

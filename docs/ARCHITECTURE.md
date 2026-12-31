@@ -22,6 +22,7 @@ The companion is the same code in two possible processes: the `ww.mjs serve` win
 | `ww_actions` | Rules for turning on, turning off, configuring, installing and updating, with dependencies. |
 | `ww_reconnect` | Leaves the server and comes back with the mods changed, or restarts the player's own world. |
 | `ww_worlds` | Goes to another world of the player's, or to a server. |
+| `ww_travel` | The loading screen of those trips: the game's own, kept on from the click to the world. |
 | `ww_servers` | The game's server search, and the servers already visited. |
 | `ww_workshop` | Asks the companion for the Workshop search and reads the answer. |
 | `ww_profiler`, `ww_perf`, `ww_drawtest` | Measuring by phase, by mod, by type of object and by drawing. |
@@ -68,12 +69,12 @@ Editing a Workshop mod's folder is no use: Steam overwrites it. A version is a c
 
 Every time the game's scripts restart, it reads the mod list and their settings from disk again. That is what happens on a change of world, and `ww_reconnect` causes it on purpose. Measured in the game on 2026-12-30:
 
-- **Leave, wait 1.5 s, then join** with `StartNextInstance` and `RESET_ACTION.JOIN_SERVER`. Without leaving first, the server still holds the character and refuses. If it refuses anyway, it tries again, up to 5 times.
+- **Leave, wait 1.5 s, then join** (`ww_reconnect.connect`, below). Without leaving first, the server still holds the character and refuses. If it refuses anyway, it tries again, up to 5 times.
 - **Always through the surface**, which sends the player to where the character is. The caves have an internal password and refuse anyone who calls them directly, even on a server without a password.
 - The surface's address can only be seen from there and disappears after a reconnection. So it is kept in `reconnect_address`, by the surface's session (`shardstate:GetMasterSessionId`), which the game also reports in the caves. The password is never saved.
 - **A world the player hosts with caves** is two separate programs that stay on while the game is open, so it works the same, through this computer's address.
 - **A world the player hosts without caves** is the game itself: it saves and asks for a rollback of 0, which starts again from what was just saved.
-- Server Optimizer (`dst-server-turbo`) uses the same file and the same mark, `DST_RECONNECT_HOOKED`, so with both on only one installs the hooks.
+- Server Optimizer (`dst-server-turbo`) uses the same file and the same mark, `DST_RECONNECT_HOOKED`, so with both on only one installs the hook that tries again. Writing down the address used in the menu is the Weaver's alone and does not depend on the mark: when it did, players who also had DST Client Turbo could be sent back to the wrong server.
 
 ## Changing worlds and servers
 
@@ -81,9 +82,13 @@ The game only opens worlds from the creation screen, in the menu. `ww_worlds` fo
 
 - Inside a world `ShardSaveGameIndex.slots` is empty, but `TheSim:GetSaveFiles()` tells which worlds exist, and `GetShardIndex` reads each one from disk.
 - The creation screen puts what is saved in a table (`cluster_info`) and calls `StartDedicatedServers`. Built here from the same data, the table is the same, field by field.
-- Leaving follows the game's `DoRestart`. If the world has caves, its two programs have to save and close before the next world opens.
+- Leaving follows the game's `DoRestart`. If the world has caves, its two programs have to save and close before the next world opens. `StopDedicatedServers` freezes the game until they do, 3 to 5 s, so the part the player is in is first asked to close by itself (`c_shutdown`), which leaves about 2.
+- A program that is still starting only closes after it finishes. Asking it to close in the middle froze the game for up to 31 s, so cancelling waits for it first.
+- **Joining goes straight to `TheNet:StartClient`, from inside the world.** The game's own `MigrateToServer` restarts the scripts, connects, and restarts again. The main menu connects directly, and it works from a world too, once disconnected and if the world is not run by the game itself. 11 s instead of 20. If it is refused, it falls back to the game's way.
+- The game's loading screen hides itself in the first frame unless the screen is faded (`LoadingWidget:KeepAlive`). Without it, players saw the old world standing still for a minute and clicked again, and each click started everything over.
+- With the accelerated engine and no FPS limit, drawing takes the processor from the two programs: they started in 66 s, and in 46 with 30 frames per second during the wait. The limit goes back before entering.
 - **From a world without caves to another world of the player's**, it goes through the menu by itself: it writes down which world, restarts, and opens it as soon as the menu shows up. There the game is the server: once it disconnects there is no character, and the next step of the world breaks. Doing it directly, even with no wait at all, closes the game.
-- Times: 16 s to a server, 30 s to a world without caves (56 through the menu), 61 to 85 s to one with caves.
+- Times on the author's PC: 12 to 16 s to a server, 30 to 45 s to a world without caves (56 through the menu), 60 to 85 s to one with caves. None of this is promised on screen: it varies too much from one PC to another.
 - The server search works from inside a world: 11,770 servers in 2.6 s. Reading the list takes 83 ms, so it is read once per search.
 - Joining by address does not download mods. The page asks the game for the server's mods and, if one is missing, sends the player to the game's own list.
 

@@ -6,7 +6,7 @@ One part per version, newest on top. The version's text goes to the change notes
 
 Two new pages, for going somewhere else without the menu's screens, even while you are playing. My worlds takes you to another world of yours. Servers searches the game's servers by name, remembers the ones you have joined, and tells you which mods a server needs that you do not have. Where you are is saved before you leave.
 
-Reconnect and apply now also works on servers without caves.
+Reconnect and apply now also works on servers without caves, and is faster: the game restarts once instead of twice.
 
 ## 0.3.1
 
