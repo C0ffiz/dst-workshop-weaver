@@ -54,7 +54,7 @@ Open it with the button in the main menu, from the pause menu or with the `\` ke
 | **Diagnostics** | Which mod crashed the game, with a button to turn off only that one. Mods that clash and mods that repeat each other. |
 | **Settings** | Key, notices, automatic updates, language, permissions and, if you want, hiding the game's own "Mods" button (off by default). |
 
-The Weaver also renews the Klei account session when it expires in the middle of a game. Without that, going to the caves ends in a black screen; if it happens anyway, a window offers to go back to the menu.
+If the Klei account session drops in the middle of a game, going to the caves ends in a black screen. The Weaver notices it, signs in again and takes you back to the server, without going through the menu.
 
 Client and server mods are shown apart. Server mods are turned on per world, in the worlds you host. Changes apply when the menu or the world reloads: the game does not swap mods with a world open. **Reconnect and apply** does that without the menu:
 

@@ -18,8 +18,7 @@ S.DEFAULTS = {
     census_radius = 30,
     lang = "auto",         -- "auto" segue o jogo; quem lê é ww_lang, ao carregar
     hide_mods = false,     -- esconder o botão "Mods" do menu principal
-    renew_session = true,  -- renovar a sessão da conta Klei quando ela cai (ver ww_session)
-    session_trial = 0,     -- renovações que o jogo ainda não mostrou ter aguentado
+    renew_session = true,  -- renovar a sessão da conta Klei e voltar sozinho quando a troca de mundo falha (ver ww_session)
     dev_channel = false,   -- deixa IAs rodarem Lua no seu jogo (ver ww_dev)
 }
 

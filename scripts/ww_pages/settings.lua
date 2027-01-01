@@ -5,6 +5,8 @@ local K = require("ww_ui")
 local U = require("ww_util")
 local Lang = require("ww_lang")
 local Companion = require("ww_companion")
+local Reconnect = require("ww_reconnect")
+local G = require("ww_g")
 
 return function(app, root, screen)
     local page = {}
@@ -82,11 +84,18 @@ return function(app, root, screen)
 
     K.heading(root, tr("Conta Klei"), C2, T - 370, 260)
     K.button(root, tr("Renovar agora"), C2 + 262, T - 368, 160, 36, function()
-        if not app.session:Renew(true) then
-            app:toast(tr("O jogo está offline ou já está falando com a Klei."), "info")
+        if G.get("TheWorld") == nil then
+            if not app.session:Renew(true) then
+                app:toast(tr("O jogo está offline ou já está falando com a Klei."), "info")
+            end
+        elseif Reconnect.home() == nil then
+            app:toast(tr("Daqui não dá para renovar. Volte ao menu."), "info")
+        else -- com um mundo aberto o jogo não aceita uma sessão nova (ver ww_account)
+            K.confirm(tr("Renovar agora"), tr("O Weaver sai do servidor, entra na sua conta Klei de novo e volta para o mesmo lugar, sem passar pelo menu."),
+                tr("Reconectar"), function() Reconnect.start(nil, true) end)
         end
     end)
-    check(tr("Renovar a sessão sozinho"), "renew_session", C2, T - 404, tr("Se a sessão expira no meio da partida, ir para as cavernas termina em tela preta."))
+    check(tr("Renovar a sessão sozinho"), "renew_session", C2, T - 404, tr("Se a troca de mundo falhar porque a sessão caiu, o Weaver entra na conta de novo e volta ao servidor sozinho."))
 
     K.line(root, L, T - 474, K.W)
     local about = K.text(root, "", L, T - 482, { w = K.W - 350, h = 48, size = 19, wrap = true, valign = "top", color = K.C.dim })

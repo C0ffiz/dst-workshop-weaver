@@ -2,6 +2,10 @@
 
 One part per version, newest on top. The version's text goes to the change notes on the Workshop.
 
+## 0.6.3
+
+Going to the caves (or back) no longer ends in a black screen when your Klei account session has dropped. The Weaver notices it in a few seconds, signs in again and takes you back to the server, where your character was heading, without going through the menu. Before, it tried to renew the session in the middle of the game, but the game ignores that. "Renew now", in Settings, now works inside a world too.
+
 ## 0.6.2
 
 The Weaver now asks Steam about its own new version too. 0.6.1 asked about the other mods the game does not keep track of, but left itself out.

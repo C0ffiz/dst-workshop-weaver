@@ -28,7 +28,8 @@ The companion is the same code in two possible processes: the `ww.mjs serve` win
 | `ww_servers` | The game's server search, and the servers already visited. |
 | `ww_workshop` | Asks the companion for the Workshop search and reads the answer. |
 | `ww_profiler`, `ww_perf`, `ww_drawtest` | Measuring by phase, by mod, by type of object and by drawing. |
-| `ww_session` | Renews the Klei account session when it drops and offers a way out when the change of world hangs on a black screen. |
+| `ww_account` | The Klei account session: whether there is one, and signing in again. Explains when the engine accepts it. |
+| `ww_session` | When the change of world hangs on a black screen, signs in again and goes back to the server; if that fails, a window offers a way out. |
 | `ww_crash` | Saves the crash, points at the mod and offers to turn off only that one. |
 | `ww_dev` | Channel for an AI to run Lua in the game. Off; only the player turns it on. |
 | `ww_bridge`, `ww_store`, `ww_settings`, `ww_mods`, `ww_util` | Files, organization, settings and rules, without depending on the engine. |

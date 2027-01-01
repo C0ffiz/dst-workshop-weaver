@@ -19,7 +19,7 @@ It loads the real scripts of your DST, read straight from `scripts.zip`, with `s
 
 `spec_ponta.lua` connects the real companion (Node) to the bench's game: it creates a version, merges an update, answers a request and loads the mods created by an AI. Changed the protocol or the template for new mods? Run this one first: `python tests/game/run.py ponta`.
 
-`spec_sessao.lua` drops the Klei account session in the middle of a game and hangs the change of world on a black screen (`ENGINE.account` is the fake account).
+`spec_sessao.lua` drops the Klei account session in the middle of a game and hangs the change of world on a black screen (`ENGINE.account` is the fake account, which ignores a login while connected, like the real one).
 
 `spec_reconectar.lua` reconnects from someone else's server, from the caves and in the player's own world, with a password, a refusal and a wrong password. The network is fake there: it was proven in the game.
 

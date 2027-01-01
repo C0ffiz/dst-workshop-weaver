@@ -61,15 +61,17 @@ This file records **facts checked in code or by testing**, so that AIs and peopl
 - Details page without a key: `sharedfiles/filedetails/?id=<id>&l=english` exposes `og:title`, `workshopItemTitle`, size and dates of publication and update.
 - `steamcmd` is not installed on the test machine; `workshop_download_item` **was not tested**.
 
-## 5a. Klei account session and change of world (checked on 2026-12-27, version 768999)
+## 5a. Klei account session and change of world (checked on 2027-01-01, version 770015)
 
-From 26 logs (`client_log`) of the test machine and the game's scripts:
+From the logs (`client_log`), the game's scripts, the executable and a test with two copies of the game:
 
 - `[200] Account Communication Success (3)` is the login through Steam; `(6)` is the session check, every 30 minutes and when going back to the menu; `(13)` is joining a server.
-- `Account Failed (6): "E_INVALID_TOKEN"` = the session dropped. In the menu, the game logs in again the next second. Inside a world, it does not: it goes on without a session, and `Trying to send Multi key values when there is no authentication token!` shows up.
-- Without a session, changing worlds gives `HTTP_403 E_AUTH_FAILURE`, `OnDestinationInfoResponse migration info: |0` and an endless black screen: `OnPlayerDeactivated` (`gamelogic.lua`) has already removed the screens and faded the image. It was like that in the 3 changes without a session; in the 28 with a session, the address came right. Reopening the game and joining the server, it takes the character straight to the caves.
-- In version 768736, 46 session checks and no failures. In 768999, 23 right and 9 failures, in 5 out of 15 times the game was opened. **Why the session drops was not found**: the new version and the Weaver arrived on the machine at the same time, so the logs do not tell the two apart. No installed mod that may be read calls `AccountManager`.
-- `TheFrontEnd:GetAccountManager()` has `HasAuthToken`, `IsWaitingForResponse` and `Login("Client Login")`, which is what `screens/redux/mainscreen.lua` calls. **Calling `Login` with a world open has not been seen in the real game yet**; that is why `ww_session` counts the attempts the game did not survive and, on the second one, only warns from then on.
+- **Klei keeps one session per account.** Any other program that signs in with the same account (`LoginViaSteam`) ends the game's. Seen twice: opening a second copy of the game gives `Account Failed (6): "E_INVALID_TOKEN"` in the first. On the test machine the culprit was an app that collects the weekly gifts: 28 out of 28 intervals match its 6 minute rhythm. Mods and the dedicated server had nothing to do with it.
+- **With a world open, the engine throws away the answer to a new login**, even a good one: `Ignored: [200] Account Communication Success (3)`. Only answers 6 and 13 are accepted there. The flag behind this is set when a connection starts and cleared by `TheNet:Disconnect` and by the restart of the scripts. So `Login("Client Login")` works in the menu or right after leaving the server, never in the middle of a game.
+- If the engine still holds a session, `Login` only checks it (answer 6). If Klei refuses, the engine drops it, and the next login is the one that gets a new session (answer 3).
+- Without a session, changing worlds gives `HTTP_403 E_AUTH_FAILURE`, `OnDestinationInfoResponse migration info: |0` and an endless black screen: `OnPlayerDeactivated` (`gamelogic.lua`) has already removed the screens and faded the image. In a change that works, the scripts restart 1 or 2 seconds later. The character is already on the other side: joining the server takes it there.
+- A world hosted on the same computer uses `Starting LAN migration`, which does not ask Klei for anything. It never hangs for this reason.
+- `ww_session` uses this: black screen, leave, sign in, join. Proven in the game in both directions, with a session ended by another copy of it; the change was held halfway on purpose, because the test world is local.
 
 ## 6. Where each AI tool reads its files
 

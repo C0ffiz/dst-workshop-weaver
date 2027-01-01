@@ -22,6 +22,7 @@
 local U = require("ww_util")
 local G = require("ww_g")
 local Travel = require("ww_travel")
+local Account = require("ww_account")
 local tr = require("ww_lang").tr
 
 local M = {}
@@ -31,6 +32,10 @@ local MARK = "DST_RECONNECT_HOOKED"
 M.WAIT = 1.5                        -- segundos entre sair e pedir para entrar
 M.RETRY = 2
 M.TRIES = 5
+M.STUCK = 45                        -- a volta de uma troca de mundo que falhou: sem notícia por esse tempo, desiste
+
+-- a Klei recusou a sessão da conta: entra nela de novo e repete, uma vez
+local NO_SESSION = { INVALID_CLIENT_TOKEN = true, INVALID_GAME_SESSION_TOKEN = true, ID_DST_GAME_SESSION_AUTH_FAILED = true }
 
 local FRESH = 600                   -- por quanto tempo um endereço usado no menu ainda pode ser o deste mundo
 local KEEP = 20                     -- quantos servidores lembrar
@@ -189,6 +194,14 @@ M.enter = enter
 local trying
 local connect
 
+local function renew(to, password, try)
+    Travel.say(tr("Renovando a sessão da conta Klei."))
+    Account.login(function()
+        Travel.say(tr("Conectando ao servidor."))
+        connect(to, password, try, true)
+    end)
+end
+
 local hooked
 local function hook()
     if hooked then
@@ -212,13 +225,15 @@ local function hook()
             return refused(message, ...)
         elseif message == "ID_INVALID_PASSWORD" then
             local args, n = { ... }, select("#", ...)
-            local ok = pcall(M.ask_password, function(typed) connect(t.to, typed, t.try) end, function() refused(message, unpack(args, 1, n)) end)
+            local ok = pcall(M.ask_password, function(typed) connect(t.to, typed, t.try, t.renewed) end, function() refused(message, unpack(args, 1, n)) end)
             if ok then
                 return
             end
             return refused(message, ...)
+        elseif NO_SESSION[message] and not t.renewed then
+            return renew(t.to, t.password, t.try)
         elseif message == "ID_DST_INCOMING_CONNECTIONS_DISABLED" and t.try < M.TRIES then
-            return later(M.RETRY, function() connect(t.to, t.password, t.try + 1) end)
+            return later(M.RETRY, function() connect(t.to, t.password, t.try + 1, t.renewed) end)
         end
         print("[WW] a entrada direta falhou (" .. tostring(message) .. "); tentando como o jogo faz")
         later(0, function() enter(t.to, t.password) end)
@@ -231,10 +246,13 @@ function M.closing()
     M.leaving, trying = true, nil
 end
 
-function connect(to, password, try)
+function connect(to, password, try, renewed)
     hook()
     M.leaving = false
-    trying = { to = to, password = password or "", try = try or 1 }
+    if not renewed and Account.state() == "lost" then
+        return renew(to, password, try)
+    end
+    trying = { to = to, password = password or "", try = try or 1, renewed = renewed }
     if not G.get("TheNet"):StartClient(to.ip, to.port, nil, password or "", to.net or "") then
         trying = nil
         return enter(to, password)
@@ -278,7 +296,7 @@ function M.ask_password(on_ok, on_cancel)
     return s
 end
 
-local function leave(to, password)
+local function leave(to, password, renewing)
     Travel.start({ steps = { { tr("Salvando e saindo.") }, { tr("Conectando ao servidor.") } } })
     later(.1, function() -- a tela aparece antes de o jogo parar para salvar
         local player, save = G.get("ThePlayer"), G.get("SerializeUserSession")
@@ -287,14 +305,55 @@ local function leave(to, password)
         end
         G.get("TheNet"):Disconnect(true)
         later(M.WAIT, function()
-            Travel.step(2)
-            connect(to, password, 1)
+            Travel.step(2);
+            (renewing and renew or connect)(to, password, 1)
         end)
     end)
 end
 
+-- Por onde se volta a este servidor. Anotado enquanto se joga: depois que a conexão cai, o jogo não sabe mais dizer.
+function M.home()
+    if M.own_world() or G.get("staticScheduler") == nil then
+        return nil
+    end
+    local to = M.address()
+    return to ~= nil and { to = to, ask = M.needs_password() } or nil
+end
+
+-- A troca de mundo morreu no meio: o personagem saiu de um lado e não chegou ao outro. Volta pela superfície, que
+-- o manda para onde ele estava indo. failed() se não der.
+function M.recover(home, failed)
+    local fe = G.get("TheFrontEnd")
+    Travel.start({ steps = { { tr("Renovando a sessão da conta Klei.") } } })
+    fe:SetFadeLevel(0) -- a tela de carregamento tem o próprio fundo, e a janela de senha precisa aparecer
+    local function give_up()
+        trying = nil
+        Travel.stop()
+        failed()
+    end
+    local function go(password)
+        M.closing()
+        G.get("TheNet"):Disconnect(true) -- é o que faz o motor voltar a aceitar a conta
+        Travel.later(M.WAIT, function() renew(home.to, password, 1) end)
+        local function watch()
+            local s = fe:GetActiveScreen()
+            if s ~= nil and s.name ~= "WeaverTravel" then -- a senha, ou um aviso do jogo: a vez é do jogador
+                return Travel.later(M.STUCK, watch)
+            end
+            give_up()
+        end
+        Travel.later(M.STUCK, watch) -- só vale para esta volta
+    end
+    if home.ask then
+        M.ask_password(go, give_up)
+    else
+        go(own_password() or "")
+    end
+end
+
 -- Pede a senha antes de sair: quem cancelar continua no mundo. before(continuar) grava o que faltar.
-function M.start(before)
+-- renewing: entra na conta de novo no caminho, mesmo que o motor ache que a sessão está boa.
+function M.start(before, renewing)
     if M.own_world() then
         local function again()
             G.get("ShardGameIndex"):SaveCurrent(function()
@@ -310,9 +369,9 @@ function M.start(before)
     end
     local function go(password)
         if before ~= nil then
-            before(function() leave(to, password) end)
+            before(function() leave(to, password, renewing) end)
         else
-            leave(to, password)
+            leave(to, password, renewing)
         end
     end
     if M.needs_password() then

@@ -907,7 +907,7 @@ function Main.start(ctx)
             print("[WW] ERRO: não consigo gravar (" .. tostring(app.fs.last_error) .. "). Ajustes, medições e pedidos não serão salvos.")
         end
         Crash.install(app)
-        app.session:Listen()
+        require("ww_account").listen()
     end)
 
     -- comandos de console: ww_open(), ww_measure(30), ww_status()

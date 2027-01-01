@@ -1,6 +1,6 @@
 # Project status
 
-Updated on 2027-01-01, version 0.6.2. Whoever continues should update this file.
+Updated on 2027-01-01, version 0.6.3. Whoever continues should update this file.
 
 ## Done and tested outside the game
 
@@ -16,6 +16,7 @@ Updated on 2027-01-01, version 0.6.2. Whoever continues should update this file.
 - An installer that undoes only what it did.
 - Reconnect and apply: changing mods in the middle of a game. Proven in the game on 2026-12-30, on a test server with a password and on a real server, on the surface and in the caves.
 - My worlds and Servers: changing worlds and servers without the menu's screens. Proven in the game on 2026-12-31 between worlds with and without caves, online and offline, and a test server.
+- Coming back by itself when the change of world fails because the Klei session dropped. Proven in the game on 2027-01-01 with a session ended for real, in a local world with the change held halfway; not yet seen on an internet server.
 - Steam Workshop: item 3866393074, with a page in 12 languages (`oficina/`). Since 0.5.0 it is the only Weaver, whole; the companion is installed apart, with one command (`install.ps1`), and the pages that need it lead there.
 
 ## Not tested yet
