@@ -21,8 +21,6 @@ Updated on 2026-12-31, version 0.6.0. Whoever continues should update this file.
 ## Not tested yet
 
 - The companion on Linux and macOS: finding the game and opening folders. `install.sh` was only tested with `sh` on Windows.
-- Opening through the real Steam launch options: the launcher was tested with a pretend game, and the edit of Steam's file with a pretend Steam.
-- Unsubscribing from a real mod: listing the subscriptions and asking to leave a mod the account does not have were tried on a real account.
 - `install.ps1` on a PC without Node.js, all the way: the download and its check were only tried separately.
 
 ## Still to be checked in the real game
