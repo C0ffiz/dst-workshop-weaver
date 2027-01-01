@@ -340,9 +340,23 @@ function A.unlisted(entries)
     return out
 end
 
+-- A Steam troca os arquivos com o jogo aberto. O que o Weaver ainda não leu é lido antes de pedir a versão nova dele,
+-- para não misturar as duas.
+function A.read_all()
+    for _, page in ipairs(require("ww_screen").PAGES) do
+        require("ww_pages/" .. page.id)
+    end
+    for _, name in ipairs({ "ww_changes", "ww_hud", "ww_profiles", "ww_workshop" }) do
+        require(name)
+    end
+end
+
 function A.update(list)
     local n = 0
     for _, e in ipairs(list) do
+        if e.source == "weaver" and not U.safe("ler tudo", A.read_all) then
+            return result(false, tr("O Steam não aceitou o pedido."))
+        end
         if ww_game.update_workshop_mod(e.name) then
             n = n + 1
         end

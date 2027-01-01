@@ -166,7 +166,7 @@ local function build_entry(store, name, ctx, slot_sets, dl, loaded)
     end
     e.pending = e.kind == "client" and e.enabled ~= e.loaded
 
-    if e.source == "workshop" then
+    if Mods.is_workshop(name) then -- o próprio Weaver também, quando veio da Oficina
         e.ws_version = E.workshop_version(name)
         e.out_of_date = info ~= nil and e.ws_version ~= "" and string.lower(e.ws_version) ~= string.lower(version)
         e.downloading = dl.client[name] ~= nil or dl.server[name] ~= nil

@@ -90,7 +90,7 @@ local L = locale ~= nil and (TEXT[locale] or TEXT[ALIAS[locale]]) or TEXT.en
 name = "Workshop Weaver"
 description = L.description .. L.more .. L.open
 author = "C0FFiz"
-version = "0.6.1"
+version = "0.6.2"
 api_version = 10
 dst_compatible = true
 dont_starve_compatible = false

@@ -101,6 +101,30 @@ T.test("sem resposta da consulta, pergunta assim mesmo depois de um tempo", func
     T.eq(#ENGINE.updated, 3, "quem só tem mods assim nunca veria a consulta responder")
 end)
 
+T.test("o próprio Weaver: lê tudo o que falta antes de pedir a versão nova dele", function()
+    local Mods = require("ww_mods")
+    local name, known, folder = Mods.weaver_name, KnownModIndex.GetModInfo, "workshop-3866393074"
+    Mods.weaver_name = folder
+    local dirs = getmetatable(TheSim).__index.GetModDirectoryNames
+    getmetatable(TheSim).__index.GetModDirectoryNames = function(...) local r = dirs(...) r[#r + 1] = folder return r end
+    KnownModIndex.GetModInfo = function(self, n) return known(self, n == folder and name or n) end
+    ENGINE.updated = {}
+    for m in pairs(package.loaded) do
+        if tostring(m):find("^ww_pages/") or m == "ww_changes" or m == "ww_profiles" then package.loaded[m] = nil end
+    end
+    local list = require("ww_actions").unlisted(app:entries(true))
+    require("ww_actions").update(list)
+    T.ok(asked(folder) == 1, "não perguntou por ele mesmo")
+    local read, late = require, {}
+    require = function(m) if package.loaded[m] == nil and m:find("^ww_") then late[#late + 1] = m end return read(m) end
+    app:open("mods")
+    for _, p in ipairs(read("ww_screen").PAGES) do top():Open(p.id) end
+    require = read
+    T.eq(table.concat(late, " "), "", "misturaria duas versões")
+    Mods.weaver_name, KnownModIndex.GetModInfo, getmetatable(TheSim).__index.GetModDirectoryNames = name, known, dirs
+    app:entries(true)
+end)
+
 T.test("dentro de um mundo não pergunta: os arquivos do mod estão em uso", function()
     local G = require("ww_g")
     local get = G.get

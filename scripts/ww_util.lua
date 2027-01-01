@@ -2,7 +2,7 @@
 -- Lua 5.1. Carregado por require("ww_util") dentro do mod e pelos testes fora do jogo.
 
 local M = {}
-M.VERSION = "0.6.1"
+M.VERSION = "0.6.2"
 M.GITHUB = "github.com/C0ffiz/dst-workshop-weaver"
 
 M.last_error = nil      -- { label, err, ts } do último erro capturado por safe()

@@ -2,6 +2,10 @@
 
 One part per version, newest on top. The version's text goes to the change notes on the Workshop.
 
+## 0.6.2
+
+The Weaver now asks Steam about its own new version too. 0.6.1 asked about the other mods the game does not keep track of, but left itself out.
+
 ## 0.6.1
 
 The game only keeps track of new versions of mods sent with Klei's own uploader. Mods sent in any other way, this one included, were never shown as out of date. With "Update automatically when the game opens" on, the Weaver now asks Steam about those too, and tells you when a new version arrives. With it off, "Update all" and each mod's update button do the same.
