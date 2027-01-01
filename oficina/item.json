@@ -1,23 +1,23 @@
 {
   "id": "3866393074",
   "capa": "d23a9cc3174b6ccd",
-  "telas": "f85a3255f747ddac",
+  "telas": "e3996cc7cbe693fb",
   "n_telas": 5,
-  "versao": "0.4.0",
-  "mod": "b94fb8e5a9ee1c43",
+  "versao": "0.5.0",
+  "mod": "0a518d8f52d8d49a",
   "pagina": {
-    "english": "dcc4205826a8f835",
-    "brazilian": "1dcc737f650a0208",
-    "french": "370b181f4eb907e0",
-    "german": "d04cb251925b42c4",
-    "italian": "02a61a28946e0f7e",
-    "koreana": "28f94d0ea147bd8f",
-    "latam": "8db87c5a743c4c72",
-    "polish": "bf292d8ba112b2f0",
-    "russian": "1f4747a6243cdc8c",
-    "schinese": "9203cc85e6643a4a",
-    "spanish": "8db87c5a743c4c72",
-    "tchinese": "1fd9d74ce5855b4f"
+    "english": "aa142e97fef034d4",
+    "brazilian": "5f6e3cfea83b63b4",
+    "french": "4c795bb001477f75",
+    "german": "381e4fcf409695f7",
+    "italian": "fbae4dcac026cbf0",
+    "koreana": "c8f55e099e105aa1",
+    "latam": "beeeebb177b9fdcb",
+    "polish": "1d95a89922bcee7e",
+    "russian": "1c85306b99cb5644",
+    "schinese": "78edf20f675b31c2",
+    "spanish": "beeeebb177b9fdcb",
+    "tchinese": "4d0ac665c6f67d5f"
   },
   "visivel": "publico"
 }
