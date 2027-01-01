@@ -36,7 +36,7 @@ tool("ww_status", "Comece aqui: o que estÃ¡ pendente, o que o jogo mandou, versÃ
     const d = daemonInfo();
     const board = S.readBoard();
     return {
-        weaver: S.WW_VERSION, companion: d ? `rodando (processo ${d.pid})` : "parado",
+        mods_folder: S.MODS_DIR, weaver: S.WW_VERSION, companion: d ? `rodando (processo ${d.pid})` : "parado",
         tasks: S.taskCounts(board),
         open: S.tasksArray(board).filter((t) => ["planned", "in_progress", "blocked"].includes(t.status)).slice(0, 12).map(brief),
         game: snap ? { seen_min_ago: Math.round((S.now() - snap.ts) / 60), version: snap.game_version, mods: snap.mods.length, enabled: snap.mods.filter((m) => m.enabled).length, world: snap.world } : null,

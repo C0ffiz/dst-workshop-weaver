@@ -78,7 +78,7 @@ const COMMANDS = {
         }
         console.log(`Workshop Weaver ${S.WW_VERSION}. ${tr("Deixe esta janela aberta enquanto joga; Ctrl+C encerra.")}`);
         if (daemonReady()) console.log(tr("O companheiro já está rodando."));
-        const loop = startLoop({ interval: Number(flags.interval) || 2000, log: (t) => console.log(`${new Date().toTimeString().slice(0, 8)}  ${t}`) });
+        const loop = startLoop({ own: true, interval: Number(flags.interval) || 2000, log: (t) => console.log(`${new Date().toTimeString().slice(0, 8)}  ${t}`) });
         for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () => { loop.stop(); process.exit(0); });
     },
 
@@ -177,7 +177,7 @@ const COMMANDS = {
         console.log(changed.length ? `${flags.check ? "fora de dia" : "gerados"}:\n  ${changed.join("\n  ")}` : "tudo em dia");
         if (flags.check && changed.length) process.exitCode = 1;
     },
-    async setup() { process.exitCode = await (await import("./setup.mjs")).main(rest[0], flags); },
+    async setup() { process.exitCode = await (await import("./setup.mjs")).main(rest[0], { ...flags, dir: rest[1] }); },
 };
 
 const scan = (r) => `${r.mods} mods lidos, ${r.duplicates} grupos parecidos${r.failed ? `, ${r.failed} não deu para ler` : ""}. Índice: ${r.index}`;

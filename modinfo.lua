@@ -92,7 +92,7 @@ name = "Workshop Weaver"
 local steam = folder_name ~= nil and folder_name:sub(1, 9) == "workshop-"
 description = L.description .. (steam and "" or L.github) .. L.open
 author = "C0FFiz"
-version = "0.4.0"
+version = "0.5.0"
 api_version = 10
 dst_compatible = true
 dont_starve_compatible = false

@@ -2,6 +2,14 @@
 
 One part per version, newest on top. The version's text goes to the change notes on the Workshop.
 
+## 0.5.0
+
+One Weaver, not two. The Workshop copy and the GitHub one were different mods with the same name, and many people ended up with both. Now everything is in this one.
+
+What a mod cannot do by itself, like searching the Workshop, opening folders, keeping your own versions of mods and talking to AI assistants, uses the companion: a small free program that runs outside the game. The pages that need it have a button that opens its page on GitHub, where one command installs it.
+
+Did you have the GitHub copy in the mods folder? The same command takes it out and brings your tasks and versions along. Nothing is lost.
+
 ## 0.4.0
 
 Two new pages, for going somewhere else without the menu's screens, even while you are playing. My worlds takes you to another world of yours. Servers searches the game's servers by name, remembers the ones you have joined, and tells you which mods a server needs that you do not have. Where you are is saved before you leave.

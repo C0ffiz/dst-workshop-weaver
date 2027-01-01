@@ -3,6 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import * as S from "./store.mjs";
 
 const DIR = path.join(S.ROOT, "scripts", "ww_lang");
@@ -22,7 +23,22 @@ export function readLang(code) {
     return out;
 }
 
-// idioma do jogo, que ele conta ao abrir; antes disso, o do Windows
+// muita gente deixa o Windows em inglês e a Steam na própria língua, e o jogo segue a Steam
+const STEAM = { brazilian: "pt", portuguese: "pt", spanish: "es", latam: "es", french: "fr", german: "de", italian: "it", polish: "pl", russian: "ru", koreana: "ko", schinese: "zh", tchinese: "zht" };
+let steam;
+function steamLang() {
+    if (steam !== undefined) return steam;
+    steam = null;
+    if (process.platform === "win32") {
+        try {
+            const out = execFileSync("reg", ["query", "HKCU\\Software\\Valve\\Steam", "/v", "Language"], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+            steam = STEAM[/REG_SZ\s+(\w+)/.exec(out)?.[1]] ?? null;
+        } catch { /* sem Steam */ }
+    }
+    return steam;
+}
+
+// idioma do jogo, que ele conta ao abrir; antes disso, o da Steam ou o do Windows
 export function playerLang() {
     const known = new Set(["pt", ...codes()]);
     const pick = (c) => {
@@ -30,7 +46,7 @@ export function playerLang() {
         if (/^zh_(tw|hk|mo|hant)/.test(s)) return "zht";
         return known.has(s) ? s : known.has(s.split("_")[0]) ? s.split("_")[0] : null;
     };
-    return pick(process.env.WW_LANG) ?? pick(S.readJson("shared/player.json", null)?.lang)
+    return pick(process.env.WW_LANG) ?? pick(S.readJson("shared/player.json", null)?.lang) ?? steamLang()
         ?? pick(Intl.DateTimeFormat().resolvedOptions().locale) ?? "en";
 }
 

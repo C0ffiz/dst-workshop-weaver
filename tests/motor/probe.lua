@@ -79,4 +79,18 @@ check("regra: outros modos e lugares são recusados", function()
         and not opens("../mods/dst-workshop-weaver/state/dev/ww_regra.txt", "w") and not opens("unsafedata/.ww", "w")
 end)
 check("regra: os.rename e os.remove não existem", function() return os.rename == nil and os.remove == nil end)
+-- o companheiro é outro programa, em outra pasta: o que ele troca com o jogo aberto precisa aparecer aqui (run.mjs escreve)
+if app ~= nil then
+    for vez = 1, 2 do
+        check("vê o que outro programa escreveu agora em unsafedata, vez " .. vez, function()
+            print("PROBE escreva " .. vez)
+            local limit = os.clock() + 8
+            repeat
+                local inbox = app.bridge:read_inbox()
+                if inbox ~= nil and inbox.hb == vez * 111 then return true end
+            until os.clock() > limit
+            return false
+        end)
+    end
+end
 print("PROBE fim")

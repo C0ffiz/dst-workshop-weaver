@@ -4,6 +4,7 @@ local tr = require("ww_lang").tr
 local K = require("ww_ui")
 local U = require("ww_util")
 local Lang = require("ww_lang")
+local Companion = require("ww_companion")
 
 return function(app, root, screen)
     local page = {}
@@ -60,15 +61,13 @@ return function(app, root, screen)
         s:get("measure_seconds"), C2 + 130, T - 34, 240, 36, function(v) s:set("measure_seconds", v) end)
     check(tr("Amostrar o código dos mods"), "deep_profile", C2, T - 78, tr("Mostra o tempo próprio de cada mod, sem contar o que ele chama no jogo. Deixa o jogo um pouco mais lento durante a medição."))
 
-    if not app.steam then
-        K.heading(root, tr("Para quem desenvolve com IA"), C2, T - 168, 400)
-        check(tr("Deixar a IA rodar código no jogo"), "dev_channel", C2, T - 202,
-            tr("A IA conectada testa mudanças com o mundo aberto. É o mesmo poder do console: ligue só enquanto usa."), function(box)
-                K.popup(tr("Deixar a IA rodar código?"), tr("Qualquer programa que escreva em {1} poderá rodar Lua no seu jogo, com o poder do console. Ligue só enquanto trabalha com uma IA em que você confia.", "state/dev"),
-                    { { tr("Ligar"), function() s:set("dev_channel", true) app:toast(tr("Canal de desenvolvimento ligado."), "warn") end },
-                      { tr("Cancelar"), function() app.screen:Open("settings") end } })
-            end)
-    end
+    K.heading(root, tr("Para quem desenvolve com IA"), C2, T - 168, 400)
+    check(tr("Deixar a IA rodar código no jogo"), "dev_channel", C2, T - 202,
+        tr("A IA conectada testa mudanças com o mundo aberto. É o mesmo poder do console: ligue só enquanto usa."), function(box)
+            K.popup(tr("Deixar a IA rodar código?"), tr("Qualquer programa que escreva em {1} poderá rodar Lua no seu jogo, com o poder do console. Ligue só enquanto trabalha com uma IA em que você confia.", "client_save/unsafedata"),
+                { { tr("Ligar"), function() s:set("dev_channel", true) app:toast(tr("Canal de desenvolvimento ligado."), "warn") end },
+                  { tr("Cancelar"), function() app.screen:Open("settings") end } })
+        end)
 
     K.heading(root, tr("Idioma"), C2, T - 292, 400)
     local langs = { { text = tr("O mesmo do jogo"), data = "auto" } }
@@ -90,19 +89,19 @@ return function(app, root, screen)
     check(tr("Renovar a sessão sozinho"), "renew_session", C2, T - 404, tr("Se a sessão expira no meio da partida, ir para as cavernas termina em tela preta."))
 
     K.line(root, L, T - 474, K.W)
-    local about = K.text(root, "", L, T - 482, { w = K.W, h = 48, size = 19, wrap = true, valign = "top", color = K.C.dim })
+    local about = K.text(root, "", L, T - 482, { w = K.W - 350, h = 48, size = 19, wrap = true, valign = "top", color = K.C.dim })
+    local get = Companion.button(root, L + K.W - 330, T - 482)
 
     function page:Refresh()
         K.set(key_text, tr("Tecla: {1}", app:key_name()))
-        local alive = app:check_companion()
+        local state = get:For(app)
         local files = app.bridge:io_ok() and tr("gravando normalmente.") or tr("o jogo NÃO está deixando gravar. O motivo está no log, em {1}.", "[WW] ERRO")
-        if app.steam then
-            K.set(about, tr("Workshop Weaver {1}, jogo {2}. Arquivos do Weaver: {3}", U.VERSION, app.game_version, files) .. " "
-                .. tr("Versões editadas de mods e assistentes de IA vêm na versão do GitHub: {1}", U.GITHUB))
-            return
+        local old = Companion.old(app)
+        if old ~= nil then
+            get:Show()
         end
         K.set(about, tr("Workshop Weaver {1}, jogo {2}. Companheiro: {3}. Arquivos do Weaver: {4}",
-            U.VERSION, app.game_version, alive and tr("ligado") or tr("desligado"), files))
+            U.VERSION, app.game_version, state == "none" and tr("não instalado") or old ~= nil and tr("versão {1}, atualize", old) or state == "on" and tr("ligado") or tr("desligado"), files))
     end
 
     page:Refresh()

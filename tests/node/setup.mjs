@@ -14,6 +14,11 @@ write(path.join(bin, "claude.cmd"), `@echo off\r\necho %*>>"${calls}"\r\nexit /b
 Object.assign(process.env, { WW_HOME: HOME, WW_CLAUDE: path.join(bin, "claude.cmd") });
 if (process.platform !== "win32") { console.log("instalador: pulado, só no Windows"); process.exit(0); }
 
+// não com fs.cpSync: ele erra pastas com acento no Windows
+function copyDir(from, to) {
+    fs.mkdirSync(to, { recursive: true });
+    for (const d of fs.readdirSync(from, { withFileTypes: true })) d.isDirectory() ? copyDir(path.join(from, d.name), path.join(to, d.name)) : fs.copyFileSync(path.join(from, d.name), path.join(to, d.name));
+}
 const setup = (...args) => spawnSync(process.execPath, [path.join(ROOT, "workspace", "setup.mjs"), ...args], { encoding: "utf8" });
 const SCRIPT = path.join(ROOT, "workspace", "mcp-server.mjs").replace(/\\/g, "/");
 const snapshot = () => Object.fromEntries(fs.readdirSync(HOME, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => { const p = path.join(d.parentPath, d.name); return [path.relative(HOME, p), read(p)]; }));
@@ -41,7 +46,7 @@ await test("instalar: registra em cada formato, sem perder o que já havia", () 
     ok(r.stdout.includes("Para registrar você mesmo"));
     ok(!fs.existsSync(h(".qwen")), "ferramenta que não existe não ganha pasta");
     ok(read(h(".claude", "CLAUDE.md")).startsWith("# Minhas regras\n") && read(h(".claude", "CLAUDE.md")).includes("AGENTS.md"));
-    ok(/mcp add --scope user dst_mod_bridge -- node "?.*Don't Starve Together.*mcp-server\.mjs/.test(read(calls)), read(calls));
+    ok(/mcp add --scope user dst_mod_bridge -- node "?.*mcp-server\.mjs/.test(read(calls)), read(calls));
     ok(fs.readdirSync(path.join(STATE, "backups")).length >= 3);
 });
 
@@ -91,17 +96,79 @@ await test("registro de outra cópia do Weaver não é apagado", () => {
     ok(read(p).includes("D:/outra/copia"));
 });
 
-await test("o .bat funciona num caminho com apóstrofo e parênteses, e explica pasta errada", () => {
-    const place = (dir) => { fs.mkdirSync(dir, { recursive: true }); for (const f of ["install-uninstall.bat", "modinfo.lua"]) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)); return path.join(dir, "install-uninstall.bat"); };
+await test("o .bat funciona num caminho com apóstrofo e parênteses, de qualquer pasta", () => {
     const run = (bat, ...args) => spawnSync("cmd.exe", ["/d", "/s", "/c", `""${bat}" ${args.join(" ")}"`], { encoding: "utf8", windowsVerbatimArguments: true });
-    const here = run(path.join(ROOT, "install-uninstall.bat"), "check");
-    ok(here.stdout.includes("Lugar da pasta"), here.stdout + here.stderr);
-    const game = path.join(TMP, "Steam (x86)", "Don't Starve Together", "mods");
-    ok(run(place(path.join(game, "zip-main", "zip-main")), "install").stdout.includes("dentro de outra pasta"));
-    ok(run(place(path.join(TMP, "Downloads (1)", "ww")), "install").stdout.includes("fora do lugar"));
+    const away = path.join(TMP, "Downloads (1)", "d'Água");
+    for (const d of ["workspace", "scripts/ww_lang"]) copyDir(path.join(ROOT, d), path.join(away, d));
+    for (const f of ["install-uninstall.bat", "modinfo.lua"]) fs.copyFileSync(path.join(ROOT, f), path.join(away, f));
+    const r = run(path.join(away, "install-uninstall.bat"), "check");
+    ok(r.stdout.includes("Jogo: ") && r.stdout.includes("Companheiro"), r.stdout + r.stderr);
     const lone = path.join(TMP, "solto", "x.bat");
     fs.mkdirSync(path.dirname(lone)); fs.copyFileSync(path.join(ROOT, "install-uninstall.bat"), lone);
     ok(run(lone, "install").stdout.includes("Extraia a pasta inteira"));
+});
+
+// o companheiro numa pasta só dele, como o install.ps1 deixa
+const COMP = path.join(TMP, "João", "Local", "Workshop Weaver"), GAME = path.join(TMP, "Steam (x86)", "steamapps", "common", "Don't Starve Together");
+const answer = (input, ...args) => spawnSync(process.execPath, [path.join(COMP, "workspace", "setup.mjs"), ...args], { encoding: "utf8", input, env: { ...process.env, WW_STATE_DIR: "", WW_MODS_DIR: path.join(GAME, "mods"), WW_GAME_DIR: path.join(TMP, "unsafedata") } });
+function place(dir) { for (const d of ["workspace", "scripts", "ai"]) copyDir(path.join(ROOT, d), path.join(dir, d)); fs.copyFileSync(path.join(ROOT, "modinfo.lua"), path.join(dir, "modinfo.lua")); }
+for (const d of ["mods", "data"]) fs.mkdirSync(path.join(GAME, d), { recursive: true });
+place(COMP);
+
+await test("a cópia antiga da pasta mods: sem um sim, fica", () => {
+    const old = path.join(GAME, "mods", "dst-workshop-weaver-main");
+    place(old);
+    write(path.join(old, "state", "shared", "board.json"), '{"version":1,"seq":3,"updated":1,"tasks":{"T-0001":{"id":"T-0001","title":"antiga","status":"planned","updated":1}}}');
+    write(path.join(old, "state", "repos", "wwb-x", "meta.json"), "{}");
+    const r = answer("n\nn\nn\n", "first");
+    eq(r.status, 0, r.stdout + r.stderr);
+    ok(r.stdout.includes("dois iguais") && fs.existsSync(path.join(old, "modinfo.lua")), r.stdout);
+});
+
+await test("com um sim, sai do jogo e fica guardada; tarefas, versões e registros das IAs vêm junto", () => {
+    const old = path.join(GAME, "mods", "dst-workshop-weaver-main");
+    // registrada a partir da pasta antiga
+    const reg = spawnSync(process.execPath, [path.join(old, "workspace", "setup.mjs"), "install", "--only=cursor"], { encoding: "utf8", env: { ...process.env, WW_STATE_DIR: "", WW_GAME_DIR: path.join(TMP, "unsafedata") } });
+    ok(read(h(".cursor", "mcp.json")).includes("dst-workshop-weaver-main"), reg.stdout + reg.stderr);
+    const r = answer("s\n", "updated");
+    eq(r.status, 0, r.stdout + r.stderr);
+    ok(!fs.existsSync(old), "saiu da pasta mods");
+    const kept = fs.readdirSync(path.join(COMP, "old-copy"));
+    ok(kept.length === 1 && fs.existsSync(path.join(COMP, "old-copy", kept[0], "state", "shared", "board.json")), "guardada inteira");
+    eq(JSON.parse(read(path.join(COMP, "state", "shared", "board.json"))).tasks["T-0001"].title, "antiga");
+    ok(fs.existsSync(path.join(COMP, "state", "repos", "wwb-x", "meta.json")), "versões");
+    const reg2 = JSON.parse(read(h(".cursor", "mcp.json"))).mcpServers.dst_mod_bridge;
+    ok(reg2.args[0].startsWith(COMP.replaceAll("\\", "/")), JSON.stringify(reg2));
+    ok(fs.existsSync(h("AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs", "Workshop Weaver.lnk")), "menu Iniciar");
+    ok(!answer("", "updated").stdout.includes("dois iguais"), "não pergunta de novo");
+});
+
+await test("o jogo lê do lado dele o que o companheiro escreve, também depois de trocar de conta da Steam", () => {
+    const run = (dir) => spawnSync(process.execPath, [path.join(COMP, "workspace", "ww.mjs"), "serve", "--once"], { encoding: "utf8", env: { ...process.env, WW_STATE_DIR: "", WW_MODS_DIR: path.join(GAME, "mods"), WW_GAME_DIR: dir } });
+    for (const conta of ["conta1", "conta2"]) {
+        const dir = path.join(TMP, conta, "client_save", "unsafedata");
+        fs.mkdirSync(dir, { recursive: true });
+        const r = run(dir);
+        eq(r.status, 0, r.stdout + r.stderr);
+        eq(JSON.parse(read(path.join(dir, "weaver.shared.board.json"))).tasks["T-0001"].title, "antiga", conta);
+        ok(JSON.parse(read(path.join(dir, "weaver.game.inbox.json"))).hb > 0, "sinal de vida");
+        ok(fs.existsSync(path.join(dir, "weaver.shared.index.json")), "índice");
+    }
+});
+
+await test("desinstalar tira os registros e o atalho, e deixa os dados", () => {
+    const r = answer("", "uninstall");
+    eq(r.status, 0, r.stdout + r.stderr);
+    ok(!read(h(".cursor", "mcp.json")).includes("Workshop Weaver/workspace"), "registro");
+    ok(!fs.existsSync(h("AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs", "Workshop Weaver.lnk")), "atalho");
+    ok(fs.existsSync(path.join(COMP, "state", "shared", "board.json")));
+});
+
+await test("sem o jogo nas bibliotecas da Steam: aceita a pasta colada, com aspas", () => {
+    const r = answer("", "game", `"${GAME}"`);
+    eq(r.status, 0, r.stdout + r.stderr);
+    eq(JSON.parse(read(path.join(COMP, "state", "game.json"))).dir, GAME);
+    eq(answer("", "game", TMP).status, 1, "uma pasta qualquer, não");
 });
 
 await test("os arquivos de cada ferramenta de IA estão em dia com ai/", async () => {

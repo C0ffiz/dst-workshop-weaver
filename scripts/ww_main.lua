@@ -20,6 +20,7 @@ local Reconnect = require("ww_reconnect")
 local Worlds = require("ww_worlds")
 local Servers = require("ww_servers")
 local Travel = require("ww_travel")
+local Companion = require("ww_companion")
 local ww_env = require("ww_env")
 local ww_game = require("ww_game")
 
@@ -35,8 +36,6 @@ App.__index = App
 function App.new(ctx)
     local app = setmetatable({}, App)
     app.root = ctx.root
-    -- cópia que veio pela Steam: sem o companheiro, que só trabalha na pasta mods (docs/ARCHITECTURE.md)
-    app.steam = ctx.steam == true
     app.default_key = ctx.default_key
     app.fs = U.fs(ctx.root .. "state/", ctx.own or "unsafedata/")
     app.game_version = G.app_version()
@@ -120,7 +119,11 @@ function App:task(title, body, kind, mod)
     local ok, err = self.bridge:task(title, body, kind, mod)
     if ok then
         table.insert(self.sent, 1, { title = U.one_line(title, 120), body = body, ts = os.time() })
-        self:toast(self.companion and tr("Pedido enviado.") or tr("Pedido guardado. Será lido quando o companheiro abrir."), "ok")
+        if Companion.state(self) == "none" then
+            Companion.missing(self, tr("Pedido guardado"), tr("Quem o lê são as IAs, pelo companheiro."))
+        else
+            self:toast(self.companion and tr("Pedido enviado.") or tr("Pedido guardado. Será lido quando o companheiro abrir."), "ok")
+        end
     else
         self:toast(tr("Não consegui gravar o pedido: {1}", err), "bad")
     end
@@ -128,12 +131,10 @@ function App:task(title, body, kind, mod)
 end
 
 function App:new_branch(entry)
-    local ui = require("ww_ui")
-    if not self:check_companion() then
-        ui.popup(tr("O companheiro não está rodando"), tr("Criar uma versão sua usa o programa da pasta workspace, que guarda o histórico e une atualizações. Na pasta do mod, abra {1} e escolha: {2}.", "install-uninstall.bat", tr("Abrir o companheiro agora")))
+    if Companion.missing(self, nil, tr("Uma versão sua guarda o histórico e recebe as atualizações do original.")) then
         return
     end
-    ui.ask(tr("Nome da sua versão"), "Ex.: sem-barulho", "minha", function(name)
+    require("ww_ui").ask(tr("Nome da sua versão"), "Ex.: sem-barulho", "minha", function(name)
         self.bridge:emit("branch.create", { upstream = entry.name, branch = name, title = entry.title })
         self:toast(tr("Criando a versão {1} de {2}.", name, entry.title), "info")
         self:open("versions")
@@ -142,17 +143,11 @@ end
 
 -- o motor não abre pastas nem programas: quem abre é o companheiro
 function App:open_folder(entry)
-    if self.steam then
-        require("ww_ui").popup(entry.title, tr("Este mod está em: {1}", Actions.folder_text(entry.name)), nil, "big")
+    if Companion.missing(self, entry.title, tr("Este mod está em: {1}", Actions.folder_text(entry.name))) then
         return
     end
-    if self:check_companion() then
-        self.bridge:emit("folder.open", { mod = entry.name })
-        self:toast(tr("Abrindo a pasta. Se a janela não aparecer, use Alt+Tab."), "info")
-        return
-    end
-    require("ww_ui").popup(tr("O companheiro não está rodando"), tr("Este mod está em: {1}", Actions.folder_text(entry.name)) .. "\n\n"
-        .. tr("Com o companheiro ligado, este botão abre a pasta. Para ligar, abra {1}, na pasta do Weaver, e escolha: {2}.", "install-uninstall.bat", tr("Abrir o companheiro agora")), nil, "big")
+    self.bridge:emit("folder.open", { mod = entry.name })
+    self:toast(tr("Abrindo a pasta. Se a janela não aparecer, use Alt+Tab."), "info")
 end
 
 -- o jogador foi ao Workshop pelo navegador e pode ter se inscrito em algo
@@ -762,16 +757,46 @@ end
 -- entrada
 ------------------------------------------------------------------
 
--- outra cópia do Weaver entre os mods que o jogo está carregando (a do GitHub, que faz mais)
+-- outra cópia do Weaver entre os mods que o jogo está carregando. As duas são o mesmo mod: vale a da
+-- pasta mods, que é onde ele é desenvolvido, e quem joga fica sabendo que tem dois
 function Main.other_copy(mine)
     local manager, index = G.get("ModManager"), G.get("KnownModIndex")
     for _, name in ipairs(manager ~= nil and manager.modnames or {}) do
         local info = name ~= mine and index:GetModInfo(name) or nil
         if info ~= nil and info.name == "Workshop Weaver" then
-            return true
+            return name
         end
     end
-    return false
+    return nil
+end
+
+-- Uma vez só. Quem chama já vai sair de cena, e com ele os nossos arquivos: nada aqui pode depender deles depois.
+function Main.tell_twice(ctx, other)
+    local title = tr("Você tem o Weaver duas vezes")
+    local body = tr("Ele veio da Oficina e também está na pasta mods do jogo ({1}). São o mesmo mod, e agora basta o da Oficina. O comando da página do GitHub tira a cópia da pasta mods e traz suas tarefas e versões.", other)
+    local yes, no, visit = tr("Abrir o GitHub"), tr("Entendi"), Companion.go
+    local told = false
+    ctx.AddClassPostConstruct("screens/redux/multiplayermainscreen", function()
+        if told then
+            return
+        end
+        told = true
+        pcall(function()
+            local sim, fe = G.get("TheSim"), G.get("TheFrontEnd")
+            sim:GetPersistentString("ww_twice", function(ok, before)
+                if ok and before == other then
+                    return
+                end
+                sim:SetPersistentString("ww_twice", other, false)
+                G.get("staticScheduler"):ExecuteInTime(1, function()
+                    fe:PushScreen(G.get("require")("screens/redux/popupdialog")(title, body, {
+                        { text = yes, cb = function() fe:PopScreen() visit() end },
+                        { text = no, cb = function() fe:PopScreen() end },
+                    }, nil, "big", "dark"))
+                end)
+            end)
+        end)
+    end)
 end
 
 -- ctx = { root, config(nome), AddClassPostConstruct }
@@ -786,8 +811,10 @@ function Main.start(ctx)
     -- quem baixa o zip do GitHub fica com "dst-workshop-weaver-main"
     local folder = tostring(ctx.root):match("([^/\\]+)[/\\]*$")
     local steam = folder ~= nil and folder:find("^workshop%-") ~= nil
-    if steam and Main.other_copy(folder) then
-        print("[WW] há outra cópia do Weaver ligada na pasta mods: a da Steam fica de fora")
+    local other = steam and Main.other_copy(folder) or nil
+    if other ~= nil then
+        print("[WW] há outra cópia do Weaver ligada na pasta mods, " .. other .. ": a da Steam fica de fora")
+        U.safe("duas cópias", Main.tell_twice, ctx, other)
         if Main.app == nil then
             -- a outra ainda vai abrir: que carregue os arquivos dela, e não os nossos
             for name in pairs(package.loaded) do
@@ -801,7 +828,7 @@ function Main.start(ctx)
     if folder ~= nil then
         Mods.weaver_name, Crash.SELF = folder, folder
     end
-    local app = App.new({ root = ctx.root, steam = steam, default_key = type(key_name) == "string" and G.get(key_name) or nil })
+    local app = App.new({ root = ctx.root, default_key = type(key_name) == "string" and G.get(key_name) or nil })
     Main.app = app
     U.on_error = function(msg)
         app.bridge:log_error(msg)

@@ -1,7 +1,7 @@
-// store.mjs — estado do Workshop Weaver no disco (state/).
+// store.mjs — estado do Workshop Weaver no disco (state/), e onde está o jogo.
 // Contrato dos arquivos: docs/BRIDGE-PROTOCOL.md. Sem dependências externas.
-// Caminho de state/: raiz do repositório, ou WW_STATE_DIR (útil nos testes).
-// O que o jogo grava fica fora daqui: veja "arquivos do jogo" abaixo.
+// Caminho de state/: ao lado de workspace/, ou WW_STATE_DIR (útil nos testes).
+// O que passa entre o jogo e o companheiro fica fora daqui: veja "arquivos do jogo" abaixo.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +12,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, "..", "..");
-export const WW_VERSION = "0.3.1";
+export const WW_VERSION = (() => {
+    try { return /^version = "([^"]+)"/m.exec(fs.readFileSync(path.join(ROOT, "modinfo.lua"), "utf8"))[1]; } catch { return "?"; }
+})();
 export const STATE = process.env.WW_STATE_DIR
     ? path.resolve(process.env.WW_STATE_DIR)
     : path.join(ROOT, "state");
@@ -20,11 +22,61 @@ export const STATE = process.env.WW_STATE_DIR
 export const now = () => Math.floor(Date.now() / 1000);
 export const stampIso = () => new Date().toISOString().slice(0, 19).replace("T", " ");
 
-// pasta mods/ do jogo (o pai desta) e a do Steam, onde fica a maior parte dos
-// mods do Workshop. As duas podem ser trocadas nos testes.
-export const MODS_DIR = path.resolve(process.env.WW_MODS_DIR || path.join(ROOT, ".."));
+// ---------- onde está o jogo ----------------------------------------------------
+// O companheiro mora numa pasta só dele. O instalador anota o lugar do jogo em
+// state/game.json; sem isso, procura nas bibliotecas da Steam.
+
+const GAME = "Don't Starve Together";
+const isGame = (dir) => Boolean(dir) && fs.existsSync(path.join(dir, "mods")) && fs.existsSync(path.join(dir, "data"));
+
+export function steamLibraries() {
+    const home = os.homedir(), roots = [];
+    if (process.platform === "win32") {
+        for (const [key, name] of [["HKCU\\Software\\Valve\\Steam", "SteamPath"], ["HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"]]) {
+            try {
+                const out = execFileSync("reg", ["query", key, "/v", name], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+                const v = /REG_\w+\s+(.+?)\s*$/m.exec(out)?.[1];
+                if (v) roots.push(path.resolve(v));
+            } catch { /* sem Steam nesta chave */ }
+        }
+        roots.push("C:\\Program Files (x86)\\Steam");
+    } else {
+        roots.push(path.join(home, ".steam", "steam"), path.join(home, ".local", "share", "Steam"), path.join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+            path.join(home, "Library", "Application Support", "Steam"));
+    }
+    const out = [];
+    for (const r of roots) {
+        out.push(r);
+        try {
+            for (const m of fs.readFileSync(path.join(r, "steamapps", "libraryfolders.vdf"), "utf8").matchAll(/"path"\s+"([^"]+)"/g)) out.push(path.resolve(m[1].replaceAll("\\\\", "\\")));
+        } catch { /* só esta */ }
+    }
+    return [...new Set(out)].filter((d) => fs.existsSync(d));
+}
+
+// o registro guarda o caminho todo em minúsculas
+const asOnDisk = (dir) => { try { return fs.realpathSync.native(dir); } catch { return dir; } };
+export function findGame() { const dir = lookForGame(); return dir && asOnDisk(dir); }
+function lookForGame() {
+    // quem desenvolve o Weaver abre o companheiro de dentro da pasta mods
+    const above = path.resolve(ROOT, "..", "..");
+    if (path.basename(path.dirname(ROOT)).toLowerCase() === "mods" && isGame(above)) return above;
+    try {
+        const { dir } = JSON.parse(fs.readFileSync(path.join(STATE, "game.json"), "utf8"));
+        if (isGame(dir)) return path.resolve(dir);
+    } catch { /* ainda não anotado */ }
+    return steamLibraries().map((l) => path.join(l, "steamapps", "common", GAME)).find(isGame) ?? null;
+}
+
+// pasta mods/ do jogo e a da Steam, onde fica a maior parte dos mods do Workshop.
+// As duas podem ser trocadas nos testes.
+export const GAME_ROOT = process.env.WW_MODS_DIR ? path.resolve(process.env.WW_MODS_DIR, "..") : findGame();
+export const MODS_DIR = path.resolve(process.env.WW_MODS_DIR || path.join(GAME_ROOT ?? path.join(ROOT, ".."), "mods"));
 export const STEAM_DIR = path.resolve(process.env.WW_STEAM_MODS_DIR
     || path.join(MODS_DIR, "..", "..", "..", "workshop", "content", "322330"));
+
+// o próprio Weaver, com o nome de pasta que tiver
+export const isWeaver = (dir) => { try { return /^name = "Workshop Weaver"/m.test(fs.readFileSync(path.join(dir, "modinfo.lua"), "utf8")); } catch { return false; } };
 
 const FOLDER_OK = /^[^\\/:*?"<>|\x00-\x1f]+$/;
 
@@ -132,9 +184,12 @@ function replaceFile(tmp, p) {
 // ---------- arquivos do jogo ------------------------------------------------------
 // O motor só deixa um mod gravar em client_save/unsafedata, na pasta de documentos,
 // e sem subpastas. Por isso o que o JOGO grava mora lá, com o caminho achatado, e o
-// resto mora em state/. Mesma tabela de scripts/ww_util.lua.
+// resto mora em state/. Do que ele LÊ de nós, uma cópia vai para lá também: na pasta
+// de um mod que veio pela Steam, ele não enxerga arquivos que aparecem depois.
+// Mesmas duas tabelas de scripts/ww_util.lua.
 
 const GAME_FILE = /^(catalog\.json|catalog\.bak\.json|settings\.json|game\/outbox\.jsonl|game\/seen\.json|perf\/.+|log\/crashes\.jsonl|log\/game-errors\.log|dev\/response\.json)$/;
+const FOR_GAME = ["game/inbox.json", "shared/board.json", "shared/index.json", "shared/mods-index.json", "shared/branch-view.json", "shared/workshop-search.json", "dev/request.json"];
 // o motor só aceita gravar .json, .txt e .xml
 const flat = (rel) => "weaver." + rel.replaceAll("/", ".") + (rel.endsWith(".json") ? "" : ".txt");
 
@@ -230,12 +285,42 @@ export function readJson(rel, fallback = null) {
     }
 }
 
-export function writeJson(rel, obj) {
-    const p = statePath(rel);
+function writeWhole(p, text) {
     fs.mkdirSync(path.dirname(p), { recursive: true });
     const tmp = `${p}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(obj) + "\n", "utf8");
+    fs.writeFileSync(tmp, text, "utf8");
     replaceFile(tmp, p);
+}
+
+export function writeJson(rel, obj) {
+    const text = JSON.stringify(obj) + "\n";
+    writeWhole(statePath(rel), text);
+    if (FOR_GAME.includes(rel)) toGame(rel, text);
+}
+
+// a cópia que o jogo lê. Sem o jogo ter rodado aqui, ainda não há para onde
+function toGame(rel, text) {
+    const dir = gameDir();
+    if (dir) try { writeWhole(path.join(dir, flat(rel)), text); } catch { /* o jogo está lendo: vai na próxima */ }
+}
+
+// ao assumir, e quando o jogador troca de conta da Steam: a pasta muda, e com ela tudo que o jogo lê
+// ao desinstalar: sem isto, o jogo acharia que o companheiro só está fechado
+export function takeBack() {
+    const dir = gameDir();
+    if (dir) for (const rel of FOR_GAME) fs.rmSync(path.join(dir, flat(rel)), { force: true });
+}
+
+let given = null;
+export function giveAll() {
+    const dir = gameDir();
+    if (!dir || dir === given) return false;
+    given = dir;
+    for (const rel of FOR_GAME) {
+        const text = readText(rel);
+        if (text) toGame(rel, text);
+    }
+    return true;
 }
 
 export function readJsonl(rel) {
@@ -848,6 +933,7 @@ export const inboxAck = (box, seq) => withLock(() => {
 export const inboxHeartbeat = () => withLock(() => {
     const inbox = readInbox();
     inbox.hb = now();
+    inbox.ww = WW_VERSION;
     writeJson(INBOX, inbox);
 });
 

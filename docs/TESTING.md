@@ -41,6 +41,8 @@ The game comes with a dedicated server without graphics: the same engine, with t
 
 It is the only proof that something writes, reads or crashes the game. The bench imitates the rules measured here (`tests/game/bootstrap.lua`): if a new version of the game changes one, this test complains, and the two change together. To find out a new rule, write the question in `probe.lua` and run it.
 
+It also writes a file from another program while the engine runs, as the companion does, and checks that the game sees it. To run it from outside the `mods` folder, say where the game and the mod are: `WW_GAME_BIN=<game>/bin64 WW_MOD_NAME=<folder in mods>`.
+
 It does not cover the screen, Steam or the world.
 
 ## In the game
@@ -48,11 +50,12 @@ It does not cover the screen, Steam or the world.
 The bench does not replace this. After changing the screens or the hooks:
 
 1. Menu > Mods > turn on Workshop Weaver > Apply. If it says "Crashed! Disabled", turn it on again: that is the mark of the previous crash.
-2. The Workshop Weaver button shows up in the main menu. Open the nine pages.
+2. The Workshop Weaver button shows up in the main menu. Open the nine pages. Without the companion, Workshop, Your versions, Assistants and Settings show the button to GitHub.
 3. With the companion open, Workshop page: search for something and open its page on Steam. Mods page: the folder icon opens the mod's folder. Close the companion: the search says so and offers the browser.
 4. Enter a world. The Weaver key opens and closes it, and does not react with the chat open.
 5. Performance > Measure. It ends by itself and shows the result.
 6. Turn a client mod on or off and use Reconnect and apply: on a server, from the caves, and in a world you host with and without caves.
 7. My worlds: go to a world with caves, to one without, and between two without. Servers: search, join one, and find it under Visited.
-8. With the companion open (`install-uninstall.bat`, option 1), write a request on the Assistants page and see it in `state/shared/BOARD.md`.
-9. If something fails: `node workspace/ww.mjs log`.
+8. With the companion open (Start menu > Workshop Weaver), write a request on the Assistants page and see it in `state/shared/BOARD.md`.
+9. With the Weaver both from the Workshop and in the `mods` folder, the main menu says so once. `install.ps1` takes the second one out and the tasks are still there.
+10. If something fails: `node workspace/ww.mjs log`.

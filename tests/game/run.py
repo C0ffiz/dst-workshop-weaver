@@ -218,6 +218,7 @@ def package(to: Path) -> Path:
     to.mkdir(parents=True)
     for name in re.findall(r'"([^"]+)"', re.search(r"^CONTENT = \[(.*?)\]", text, re.M)[1]):
         p = ROOT / name
+        (to / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(p, to / name) if p.is_dir() else shutil.copy(p, to / name)
     return to
 

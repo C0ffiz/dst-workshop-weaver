@@ -26,5 +26,5 @@ Przyciskiem w menu głównym, z menu pauzy albo klawiszem [b]\[/b], który możn
 [list]
 [*]Mody serwera włącza się osobno dla każdego świata, który hostujesz. Na cudzym serwerze zmieniają się tylko twoje mody klienta.
 [*]Twoje listy, profile i pomiary zostają na twoim komputerze.
-[*][url=https://github.com/C0ffiz/dst-workshop-weaver]Wersja z GitHuba[/url] dodaje wyszukiwanie Warsztatu w grze, własne wersje modów i asystentów AI, z małym programem działającym poza grą. Gdy masz obie, działa tylko ta z GitHuba.
+[*]Wszystko jest w tym modzie. Wyszukiwanie Warsztatu w grze, własne wersje modów i asystenci AI korzystają też z [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]Towarzysza[/url], małego darmowego programu działającego poza grą: instalujesz go jednym poleceniem.
 [/list]

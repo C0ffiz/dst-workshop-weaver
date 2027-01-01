@@ -2,7 +2,7 @@
 -- Lua 5.1. Carregado por require("ww_util") dentro do mod e pelos testes fora do jogo.
 
 local M = {}
-M.VERSION = "0.4.0"
+M.VERSION = "0.5.0"
 M.GITHUB = "github.com/C0ffiz/dst-workshop-weaver"
 
 M.last_error = nil      -- { label, err, ts } do último erro capturado por safe()
@@ -304,10 +304,13 @@ end
 --   o resto   acrescentar, renomear e apagar não existem, e seek DERRUBA o jogo
 -- Uma gravação recusada volta como "arquivo não existe", sem aviso no log.
 --
--- Por isso cada arquivo tem um dono: o que o jogo grava mora em unsafedata; o que
--- vem de fora mora em state/, na pasta do mod. O caminho (rel) é o mesmo nos dois
--- lados; workspace/lib/store.mjs tem a mesma tabela.
-local OWNED = { "catalog.json", "catalog.bak.json", "settings.json", "game/outbox.jsonl", "game/seen.json", "perf/", "log/crashes.jsonl", "log/game-errors.log", "dev/response.json" }
+-- Por isso tudo que o jogo grava ou lê mora em unsafedata, também o que o companheiro
+-- responde: ele fica em outra pasta, e num mod que veio pela Steam o jogo não enxerga
+-- arquivos que aparecem depois. O caminho (rel) é o mesmo nos dois lados;
+-- workspace/lib/store.mjs tem as mesmas duas tabelas.
+local OWNED = { "catalog.json", "catalog.bak.json", "settings.json", "game/outbox.jsonl", "game/seen.json", "perf/", "log/crashes.jsonl", "log/game-errors.log", "dev/response.json",
+    -- do companheiro para o jogo
+    "game/inbox.json", "shared/board.json", "shared/index.json", "shared/mods-index.json", "shared/branch-view.json", "shared/workshop-search.json", "dev/request.json" }
 
 function M.game_file(rel)
     for _, o in ipairs(OWNED) do
@@ -317,7 +320,7 @@ function M.game_file(rel)
     end
 end
 
--- root: pasta state/. own: onde o jogo grava ("unsafedata/")
+-- root: para o resto, que só existe nos testes e em ai/. own: a pasta da troca ("unsafedata/")
 function M.fs(root, own)
     local fs = { root = root, own = own or root, last_error = nil }
 

@@ -65,9 +65,6 @@ return function(app, root, screen)
     K.heading(report, tr("Conclusão"), C2, T - 348, 200)
     local findings = K.scroll_text(report, C2, T - 380, W2 + 4, 104, { size = 19 })
     local ask = K.button(report, tr("Pedir solução"), C2, T - 490, 150, 38, function() page:Ask() end)
-    if app.steam then
-        ask:Hide()
-    end
     local compare = K.button(report, tr("Comparar"), C2 + 158, T - 490, 120, 38, function() page:Compare() end)
     K.button(report, tr("Anteriores"), C2 + 286, T - 490, 134, 38, function() page:History() end)
 

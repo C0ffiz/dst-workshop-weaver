@@ -1,8 +1,8 @@
 # Connecting an AI tool
 
-If the tool opens this folder as a project, it is already connected: the rules and the `dst_mod_bridge` MCP server are in the files it looks for. The first time, most of them ask you to trust the folder or approve the server.
+The companion's folder is `%LOCALAPPDATA%\Workshop Weaver`, where `install.ps1` puts it. If the tool opens it as a project, it is already connected: the rules and the `dst_mod_bridge` MCP server are in the files it looks for. The first time, most of them ask you to trust the folder or approve the server.
 
-To use the Weaver from **any** folder, run `install-uninstall.bat` and choose Install. It registers the server in the tools it finds in your user account and knows how to undo it. It needs [Node.js](https://nodejs.org) 18 or newer.
+To use the Weaver from **any** folder, say yes when the installer offers to register it, or run `install-uninstall.bat` and choose Install. It registers the server in the tools it finds in your user account and knows how to undo it. It needs [Node.js](https://nodejs.org) 18 or newer.
 
 ## What each tool reads here
 

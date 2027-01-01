@@ -6,6 +6,7 @@ local U = require("ww_util")
 local K = require("ww_ui")
 local Mods = require("ww_mods")
 local Actions = require("ww_actions")
+local Companion = require("ww_companion")
 local Widget = require("widgets/widget")
 
 local STATE = {
@@ -43,6 +44,7 @@ return function(app, root, screen)
     })
     local create = K.button(root, tr("Criar versão de um mod"), L, T - 432, 240, 40, function() page:PickMod() end)
     local import = K.button(root, tr("Importar pasta ou zip"), L + 250, T - 432, 200, 40, function() page:Import() end)
+    local get = Companion.button(root, L + 35, T - 220)
     local helper = K.text(root, "", L, T - 482, { w = 430, h = 44, size = 18, wrap = true, valign = "top", color = K.C.warn })
 
     local DX, DW = L + 470, 400
@@ -115,14 +117,16 @@ return function(app, root, screen)
             selected = self.items[1].id
         end
         list:Set(self.items, true)
-        list:Empty(tr("Você ainda não tem versões suas. Escolha um mod e crie uma para editar sem perder o original."))
+        local state = get:For(app)
+        list:Empty(state == "none" and Companion.why(state) or tr("Você ainda não tem versões suas. Escolha um mod e crie uma para editar sem perder o original."))
         self:ShowDetail()
-        K.enable(create, app.companion)
-        K.enable(import, app.companion)
-        K.set(helper, app.companion and "" or tr("Criar, unir e importar usam o companheiro, que não está rodando. Abra {1}, na pasta do mod, para ligar.", "install-uninstall.bat"))
+        K.set(helper, state == "off" and Companion.why(state) or "")
     end
 
     function page:PickMod()
+        if Companion.missing(app) then
+            return
+        end
         local items = {}
         for _, e in ipairs(app:entries()) do
             if e.source ~= "weaver" and e.source ~= "branch" and not app:excluded(e.name) then
@@ -137,6 +141,9 @@ return function(app, root, screen)
     end
 
     function page:Import()
+        if Companion.missing(app) then
+            return
+        end
         K.ask(tr("Importar mod de fora do Workshop"), tr("Caminho da pasta ou do .zip"), "", function(path)
             app.bridge:emit("import", { path = path })
             app:toast(tr("Importação pedida. O resultado aparece nas mensagens."), "info")

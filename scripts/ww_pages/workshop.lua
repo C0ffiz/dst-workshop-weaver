@@ -5,6 +5,7 @@ local U = require("ww_util")
 local K = require("ww_ui")
 local Mods = require("ww_mods")
 local Workshop = require("ww_workshop")
+local Companion = require("ww_companion")
 local Actions = require("ww_actions")
 local G = require("ww_g")
 local Widget = require("widgets/widget")
@@ -60,6 +61,7 @@ return function(app, root, screen)
         G.get("VisitURL")(Workshop.browser_url(q))
     end)
     outside:Hide()
+    local get = Companion.button(root, L + 45, T - 282)
 
     ------------------------------------------------------------ detalhe
     local DX, DW = L + 460, 410
@@ -128,6 +130,7 @@ return function(app, root, screen)
         list:Set({})
         list:Empty(tr("Buscando no Workshop…"))
         outside:Hide()
+        get:Hide()
         K.set(pages, "")
         K.enable(prev, false)
         K.enable(nxt, false)
@@ -136,8 +139,7 @@ return function(app, root, screen)
         self.offline = not app:check_companion()
         if self.offline then
             Workshop.cancel()
-            list:Empty(app.steam and tr("Procure no navegador: o que você assinar lá aparece aqui na lista de mods. A busca dentro do jogo vem na versão do GitHub.")
-                or tr("A busca usa o companheiro, que está desligado. Para ligar, abra {1}, na pasta do Weaver, e escolha: {2}.", "install-uninstall.bat", tr("Abrir o companheiro agora")))
+            list:Empty(Companion.why(get:For(app)) .. " " .. tr("No navegador também dá: o que você assinar lá aparece em Mods."))
             outside:Show()
             return
         end

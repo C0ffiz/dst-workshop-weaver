@@ -26,5 +26,5 @@ Workshop Weaver
 [list]
 [*]服务器模组按世界开启，适用于你自己主持的世界。在别人的服务器上，只会更改你自己的客户端模组。
 [*]你的列表、方案和测量结果都保存在你的电脑上。
-[*][url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub 版本[/url]还提供游戏内创意工坊搜索、你自己的模组修改版和 AI 助手，需要一个在游戏外运行的小程序。两者都安装时，只有 GitHub 版本工作。
+[*]全部功能都在这个模组里。游戏内创意工坊搜索、你自己的模组修改版和 AI 助手还会用到[url=https://github.com/C0ffiz/dst-workshop-weaver#companion]助手程序[/url]，它是一个在游戏外运行的免费小程序，用一条命令即可安装。
 [/list]

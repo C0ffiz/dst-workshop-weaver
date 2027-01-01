@@ -1,5 +1,5 @@
--- O Weaver como chega pela Steam: só a parte do jogo, sem o companheiro. Nada pode pedir um arquivo que
--- ali não existe, e o que depende do programa não aparece. Roda uma vez por idioma.
+-- O Weaver como chega pela Steam: só a parte do jogo. É o mod inteiro; o companheiro é um programa à parte, e cada
+-- página que precisa dele diz isso e leva a quem o instala. Roda uma vez por idioma.
 
 local app, Lang
 
@@ -46,33 +46,95 @@ local function clean(where)
     return all
 end
 
+local function press(label)
+    local found
+    walk(top(), function(w)
+        if found == nil and w.onclick ~= nil and w.text ~= nil and w.text:GetString() == label then found = w end
+    end)
+    T.ok(found, "sem o botão " .. label)
+    found.onclick()
+end
+
+local function shows(label)
+    local yes = false
+    walk(top(), function(w) yes = yes or w.onclick ~= nil and w.text ~= nil and w.text:GetString() == label end)
+    return yes
+end
+
+-- roda fn e devolve o endereço que ela abriu no navegador
+local function visited(fn)
+    local url
+    local visit = VisitURL
+    VisitURL = function(u) url = u end
+    fn()
+    VisitURL = visit
+    return url
+end
+
+local PAGE = "https://github.com/C0ffiz/dst-workshop-weaver#companion"
+
 T.test("abre só com os arquivos que vão para a Steam", function()
     boot_game({ enabled = { ["workshop-9990001"] = true, ["workshop-1111"] = true } })
     app, Lang = require("ww_main").app, require("ww_lang")
-    T.ok(app ~= nil and app.steam, "não percebeu de onde veio")
+    T.ok(app ~= nil and tostring(app.root):find("workshop-9990001", 1, true), "não percebeu de onde veio")
+    T.ok(next(app.excluded_set) ~= nil, "a lista dos mods que as IAs não podem ler vai junto")
     open_menu()
     TheFrontEnd:PopScreen()
 end)
 
-T.test("as páginas que dependem do companheiro não aparecem; as outras abrem", function()
+T.test("todas as páginas abrem, e as que precisam do companheiro levam a ele", function()
     app:open("mods")
     local s = top()
     T.eq(s.name, "WeaverScreen")
-    T.ok(s.tabs.versions == nil and s.tabs.ai == nil)
-    for _, id in ipairs({ "mods", "workshop", "perf", "diag", "settings" }) do
+    local get = Lang.tr("Baixar o companheiro no GitHub")
+    for _, id in ipairs({ "mods", "worlds", "servers", "workshop", "versions", "perf", "ai", "diag", "settings" }) do
         T.ok(s.tabs[id] ~= nil, id)
         s:Open(id)
         clean(id)
+        local needs = id == "workshop" or id == "versions" or id == "ai" or id == "settings"
+        T.eq(shows(get), needs, id)
+        if needs then T.eq(visited(function() press(get) end), PAGE, id) end
     end
-    T.ok(clean("settings"):find("github.com/C0ffiz/dst-workshop-weaver", 1, true), "não diz onde está o resto")
-    s:Open("versions")
-    T.eq(app.last_page, "mods", "abriu uma página escondida")
 end)
 
-T.test("abrir a pasta mostra onde o mod está", function()
-    app:open_folder({ name = "workshop-1111", title = "Relógio de Bolso" })
-    T.ok(clean("pasta"):find("workshop-1111", 1, true))
-    TheFrontEnd:PopScreen()
+T.test("um botão que precisa dele explica, e só abre o navegador se pedirem", function()
+    local s = top()
+    s:Open("mods")
+    s.page:Select("workshop-1111")
+    local entry = s.page.entry
+    for where, fn in pairs({ pasta = function() app:open_folder(entry) end, versao = function() app:new_branch(entry) end,
+        pedido = function() app:task("x", "y", "other") end, analise = function() s:Open("diag") press(Lang.tr("Analisar mods")) end }) do
+        fn()
+        T.eq(top().name, "PopupDialogScreen", where)
+        local all = clean(where)
+        if where == "pasta" then T.ok(all:find("workshop%-1111"), all) end
+        T.eq(visited(function() top().dialog.actions.items[2].onclick() end), nil, where)
+        T.eq(top(), s, where .. ": voltou")
+    end
+    app:new_branch(entry)
+    T.eq(visited(function() top().dialog.actions.items[1].onclick() end), PAGE)
+end)
+
+T.test("instalado mas fechado: diz como abrir, sem mandar instalar de novo", function()
+    T.state_write("game/inbox.json", '{"hb":0,"seq":0,"items":[],"ww":"' .. require("ww_util").VERSION .. '"}')
+    local s = top()
+    for _, id in ipairs({ "workshop", "versions", "ai" }) do
+        s:Open(id)
+        T.ok(clean(id .. "-fechado"):find("Workshop Weaver", 1, true))
+        T.ok(not shows(Lang.tr("Baixar o companheiro no GitHub")), id)
+    end
+end)
+
+T.test("com o companheiro, a cópia da Steam faz tudo: ele responde onde o jogo enxerga", function()
+    T.state_write("game/inbox.json", ('{"hb":%d,"seq":0,"items":[],"ww":"0.1.0"}'):format(os.time()))
+    T.state_write("shared/board.json", '{"version":1,"seq":3,"updated":1,"tasks":{"T-0001":{"id":"T-0001","title":"Feito fora do jogo","status":"planned","updated":1}}}')
+    local s = top()
+    s:Open("ai")
+    T.ok(clean("ai-ligado"):find("Feito fora do jogo", 1, true), "não leu o quadro")
+    s:Open("settings")
+    T.ok(clean("settings-velho"):find("0.1.0", 1, true) and shows(Lang.tr("Baixar o companheiro no GitHub")), "não avisa que ele ficou para trás")
+    s:Open("versions")
+    T.ok(not shows(Lang.tr("Baixar o companheiro no GitHub")))
 end)
 
 T.test("na tela de erro do jogo, o nosso botão cabe", function()

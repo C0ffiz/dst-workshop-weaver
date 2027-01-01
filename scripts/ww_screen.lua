@@ -19,9 +19,9 @@ local PAGES = {
     { id = "worlds", title = tr("Meus mundos"), hint = tr("Trocar para outro mundo seu, sem voltar ao menu") },
     { id = "servers", title = tr("Servidores"), hint = tr("Entrar em outro servidor, sem voltar ao menu") },
     { id = "workshop", title = "Workshop", hint = tr("Buscar, instalar e atualizar mods") },
-    { id = "versions", title = tr("Versões suas"), hint = tr("Cópias editadas e uniões com atualizações"), companion = true },
+    { id = "versions", title = tr("Versões suas"), hint = tr("Cópias editadas e uniões com atualizações") },
     { id = "perf", title = tr("Desempenho"), hint = tr("Medir e descobrir o que pesa") },
-    { id = "ai", title = tr("Assistentes"), hint = tr("Pedidos, tarefas e mensagens das IAs"), companion = true },
+    { id = "ai", title = tr("Assistentes"), hint = tr("Pedidos, tarefas e mensagens das IAs") },
     { id = "diag", title = tr("Diagnóstico"), hint = tr("Quedas, falhas e conflitos entre mods") },
     { id = "settings", title = tr("Ajustes"), hint = tr("Tecla, avisos, atualizações e permissões") },
 }
@@ -53,11 +53,9 @@ local WeaverScreen = Class(Screen, function(self, app, page)
     self.tabs = {}
     for i = #PAGES, 1, -1 do
         local p = PAGES[i]
-        if not (app.steam and p.companion) then
-            local b = TEMPLATES.MenuButton(p.title, function() self:Open(p.id) end, p.hint, self.hint)
-            self.tabs[p.id] = b
-            items[#items + 1] = { widget = b }
-        end
+        local b = TEMPLATES.MenuButton(p.title, function() self:Open(p.id) end, p.hint, self.hint)
+        self.tabs[p.id] = b
+        items[#items + 1] = { widget = b }
     end
     self.menu = self.root:AddChild(TEMPLATES.StandardMenu(items, #items > 7 and 33 or 38, nil, nil, true))
     self.menu:SetPosition(-465, -90)

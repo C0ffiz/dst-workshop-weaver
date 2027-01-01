@@ -26,5 +26,5 @@ Workshop Weaver
 [list]
 [*]서버 모드는 직접 여는 세계마다 켭니다. 다른 사람의 서버에서는 내 클라이언트 모드만 바뀝니다.
 [*]목록, 프로필, 측정 결과는 내 컴퓨터에만 남습니다.
-[*][url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub 버전[/url]에는 게임 안 창작마당 검색, 나만의 모드 수정본, AI 도우미가 더 있으며 게임 밖에서 도는 작은 프로그램을 씁니다. 둘 다 설치하면 GitHub 버전만 작동합니다.
+[*]필요한 것은 이 모드 하나입니다. 게임 안 창작마당 검색, 나만의 모드 수정본, AI 도우미는 게임 밖에서 도는 작은 무료 프로그램인 [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]도우미[/url]도 사용하며, 명령 한 줄로 설치합니다.
 [/list]

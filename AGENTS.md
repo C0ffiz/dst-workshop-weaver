@@ -6,6 +6,7 @@ A *Don't Starve Together* mod that manages other mods, and the bridge between th
 
 1. `ww_status` (MCP server `dst_mod_bridge`): what the player asked for, what failed and what other AIs already did.
    Without MCP, the same from the terminal: `node workspace/ww.mjs call ww_status` and `node workspace/ww.mjs tools`.
+   `mods_folder` in the answer is where the game keeps its mods: every `mods/…` below is in there, not in this folder.
 2. Before opening a mod's code: `ww_memory_list` and `ww_mod_structure`. They are cheap and avoid redoing work.
 3. There is a ready script for the common tasks in `ai/prompts/`: fix a crash (`consertar-queda`), merge an update (`unir-atualizacao`), improve performance (`melhorar-desempenho`), create a mod (`criar-mod`), get to know a mod (`conhecer-mod`).
 

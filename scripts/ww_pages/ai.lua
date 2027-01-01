@@ -4,6 +4,7 @@ local tr = require("ww_lang").tr
 local U = require("ww_util")
 local K = require("ww_ui")
 local Store = require("ww_store")
+local Companion = require("ww_companion")
 
 local KINDS = {
     { text = tr("Criar um mod"), data = "mod" }, { text = tr("Mudar um mod"), data = "change" },
@@ -19,6 +20,7 @@ return function(app, root)
     local L, T = K.LEFT, K.TOP
 
     local state = K.text(root, "", L, T, { w = K.W, h = 28, size = 21, max = 140 })
+    local get = Companion.button(root, L + 540, T + 6)
 
     K.heading(root, tr("Novo pedido"), L, T - 36, 200)
     K.spinner(root, KINDS, page.kind, L + 640, T - 34, 230, 36, function(v) page.kind = v end)
@@ -64,15 +66,15 @@ return function(app, root)
     end
 
     function page:Refresh()
-        local alive, age = app:check_companion()
-        if alive then
+        local which = get:For(app)
+        if which == "on" then
             K.set(state, tr("Companheiro ligado. As IAs conectadas recebem os pedidos na hora."))
             state:SetColour(unpack(K.C.ok))
-        elseif age ~= nil and age > 0 then
-            K.set(state, tr("Companheiro parado. Os pedidos ficam guardados e são lidos quando ele ou uma IA abrir a pasta do mod."))
+        elseif which == "off" then
+            K.set(state, Companion.why(which))
             state:SetColour(unpack(K.C.warn))
         else
-            K.set(state, tr("Para usar IAs, abra {1} na pasta do mod. Sem isso, os pedidos ficam guardados.", "install-uninstall.bat"))
+            K.set(state, tr("As IAs recebem os pedidos pelo companheiro, um programa à parte."))
             state:SetColour(unpack(K.C.warn))
         end
         local board = app.store:read_board()

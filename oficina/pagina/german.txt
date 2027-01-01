@@ -26,5 +26,5 @@ Du spielst schon und willst woandershin? [b]Meine Welten[/b] bringt dich in eine
 [list]
 [*]Server-Mods werden pro Welt eingeschaltet, in den Welten, die du hostest. Auf fremden Servern ändern sich nur deine eigenen Client-Mods.
 [*]Deine Listen, Profile und Messungen bleiben auf deinem Computer.
-[*]Die [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub-Version[/url] bringt zusätzlich die Workshop-Suche im Spiel, eigene Versionen von Mods und KI-Assistenten, mit einem kleinen Programm, das außerhalb des Spiels läuft. Sind beide installiert, arbeitet nur die von GitHub.
+[*]Alles steckt in diesem Mod. Die Workshop-Suche im Spiel, eigene Versionen von Mods und die KI-Assistenten nutzen zusätzlich den [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]Begleiter[/url], ein kleines kostenloses Programm, das außerhalb des Spiels läuft: Du installierst es mit einem Befehl.
 [/list]

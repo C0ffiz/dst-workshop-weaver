@@ -7,9 +7,10 @@ How the game, the companion and the AIs exchange information. The `ww_*` tools a
 The game's engine only lets a mod write to one folder. So it depends on who owns the file:
 
 - **Written by the game:** `Documents/Klei/DoNotStarveTogether/<account>/client_save/unsafedata/`, with the path flattened. `game/outbox.jsonl` becomes `weaver.game.outbox.jsonl.txt`.
-- **Everything else:** `state/`, in the mod's folder. The game reads from here, but does not write.
+- **Written by the companion for the game to read** (marked with * below): `state/`, in the companion's folder, and a copy next to the game's files, flattened the same way. The game only looks at the copy. When the player changes Steam accounts, the companion gives everything again in the new folder.
+- **Everything else:** `state/`, in the companion's folder. The game does not see it.
 
-The code always uses the name in the table. The translation is done by `U.fs` (`scripts/ww_util.lua`) in the game and `statePath` (`workspace/lib/store.mjs`) in the companion; both have the same list. The engine's rules are in `ai/MOD-DEVELOPMENT.md`.
+The code always uses the name in the table. The translation is done by `U.fs` (`scripts/ww_util.lua`) in the game and `statePath` and `toGame` (`workspace/lib/store.mjs`) in the companion; both have the same lists. The engine's rules are in `ai/MOD-DEVELOPMENT.md`.
 
 The game does not write in one go: one of its files can look empty or cut short for an instant. Whoever reads ignores it and tries again; never treat that as "there is nothing".
 
@@ -19,25 +20,25 @@ General rules: UTF-8 without BOM, LF line breaks, one JSON entry per line in the
 | --- | --- | --- |
 | `game/outbox.jsonl` | game | requests and events |
 | `game/outbox.cursor` | companion | `{boxes: {<box>: seq}}`: how far it has read |
-| `game/inbox.json` | companion | notices for the game's screen |
+| `game/inbox.json` * | companion | notices for the game's screen |
 | `game/seen.json` | game | last notice already shown |
 | `game/daemon.json` | companion | the process looking after the game; one with newer code takes its place |
 | `catalog.json`, `catalog.bak.json` | game and companion | the player's organization; a copy in case the game crashes while writing |
 | `settings.json` | game | what is set on the Settings page |
-| `shared/board.json`, `BOARD.md` | companion | tasks; the `.md` is generated |
+| `shared/board.json` *, `BOARD.md` | companion | tasks; the `.md` is generated |
 | `shared/tasks/<id>.md` | companion | notes of each task |
 | `shared/events.jsonl` | companion | chained timeline |
 | `shared/addenda.jsonl` | companion | notices between AIs |
-| `shared/index.json` | companion | what the game needs to list |
-| `shared/mods-index.json` | companion | what each mod changes; repeats |
-| `shared/branch-view.json` | companion | changes of the version open in the Changes window |
-| `shared/workshop-search.json` | companion | last search asked for by the Workshop page |
+| `shared/index.json` * | companion | what the game needs to list |
+| `shared/mods-index.json` * | companion | what each mod changes; repeats |
+| `shared/branch-view.json` * | companion | changes of the version open in the Changes window |
+| `shared/workshop-search.json` * | companion | last search asked for by the Workshop page |
 | `shared/last-snapshot.json` | companion | last mod list seen in the game |
 | `mods/<mod>/` | companion | `memory.jsonl`, `features.jsonl`, `structure.json` and the generated `.md` files |
 | `agents/<id>/` | companion | each AI's memory and journal |
 | `perf/latest.json`, `perf/sessions/<id>.json` | game | measurements |
 | `log/crashes.jsonl`, `log/game-errors.log` | game | crashes; the Weaver's own errors |
-| `dev/request.json`, `dev/response.json` | AI; game | Lua to run in the game |
+| `dev/request.json` *, `dev/response.json` | AI; game | Lua to run in the game |
 | `repos/<version>/` | companion | history of the versions and `merge/` with the conflicts |
 | `trash/`, `backups/` | companion; installer | deleted versions; copies made before installing |
 
@@ -78,10 +79,10 @@ The companion writes down the `seq` before applying: if it crashes halfway, the 
 ## From the outside to the game: `game/inbox.json`
 
 ```json
-{"hb":1798000050,"seq":7,"items":[{"id":7,"ts":1798000045,"kind":"message","agent":"codex","text":"Done: …","task":"T-0003"}]}
+{"hb":1798000050,"ww":"0.5.0","seq":7,"items":[{"id":7,"ts":1798000045,"kind":"message","agent":"codex","text":"Done: …","task":"T-0003"}]}
 ```
 
-`hb` is renewed every 15 s; above 90 s, or zero, the game shows the companion as off. `kind`: `message` (AI), `notice` (companion), `task`. With `"mods": true`, the `mods/` folder changed and the game reads it again. With `"mods": "<folder>"`, that mod changed inside: if it is in use, the game offers to reload.
+`ww` is the companion's version: if it falls behind the mod's, the Settings page says so. `hb` is renewed every 15 s; above 90 s, or zero, the game shows the companion as off. `kind`: `message` (AI), `notice` (companion), `task`. With `"mods": true`, the `mods/` folder changed and the game reads it again. With `"mods": "<folder>"`, that mod changed inside: if it is in use, the game offers to reload.
 
 ## Organization: `catalog.json`
 

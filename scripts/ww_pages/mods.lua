@@ -118,9 +118,6 @@ return function(app, root, screen)
         app:toast(r.text, r.ok and "info" or "warn")
     end)
     local mine = K.button(detail, tr("Criar versão"), DX + 292, T - 160, 138, 42, function() app:new_branch(page.entry) end)
-    if app.steam then
-        mine:Hide()
-    end
 
     local bx, by2, step = DX, T - 210, 42
     local function tool(i, tex, hint, fn, atlas)

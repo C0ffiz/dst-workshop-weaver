@@ -29,7 +29,7 @@ const shard = path.join(tmp, "cfg", "c1", "Master");
 fs.mkdirSync(shard, { recursive: true });
 fs.writeFileSync(path.join(tmp, "cfg", "c1", "cluster.ini"), "[NETWORK]\noffline_cluster = true\nlan_only_cluster = true\ncluster_name = teste\n[SHARD]\nshard_enabled = false\n");
 fs.writeFileSync(path.join(shard, "server.ini"), "[NETWORK]\nserver_port = 11987\n");
-fs.writeFileSync(path.join(shard, "modoverrides.lua"), `return { ["${path.basename(ROOT)}"] = { enabled = true } }\n`);
+fs.writeFileSync(path.join(shard, "modoverrides.lua"), `return { ["${process.env.WW_MOD_NAME || path.basename(ROOT)}"] = { enabled = true } }\n`);
 fs.copyFileSync(path.join(HERE, "probe.lua"), path.join(shard, "customcommands.lua"));
 
 const log = path.join(shard, "server_log.txt");
@@ -38,7 +38,19 @@ const child = spawn(EXE, ["-persistent_storage_root", tmp.replaceAll("\\", "/"),
 const gone = new Promise((ok) => child.on("exit", ok));
 let exited = false;
 gone.then(() => { exited = true; });
-for (let i = 0; i < 180 && !exited && !text().includes("PROBE fim"); i++) await new Promise((r) => setTimeout(r, 250));
+// como o companheiro faz: um arquivo temporário, trocado de nome
+const OWN = path.join(shard, "save", "unsafedata");
+let wrote = 0;
+for (let i = 0; i < 180 && !exited && !text().includes("PROBE fim"); i++) {
+    if (wrote < 2 && text().includes(`PROBE escreva ${wrote + 1}`)) {
+        wrote++;
+        const p = path.join(OWN, "weaver.game.inbox.json");
+        fs.mkdirSync(OWN, { recursive: true });
+        fs.writeFileSync(p + ".tmp", JSON.stringify({ hb: wrote * 111, seq: 0, items: [] }));
+        fs.renameSync(p + ".tmp", p);
+    }
+    await new Promise((r) => setTimeout(r, 250));
+}
 child.kill();
 await gone;
 
@@ -53,10 +65,9 @@ for (const l of lines) {
     const m = /^PROBE (ok|FALHOU) (.*)$/.exec(l);
     if (m) check(m[2], m[1] === "ok");
 }
-const own = path.join(shard, "save", "unsafedata");
-const saved = fs.existsSync(own) ? fs.readdirSync(own) : [];
+const saved = fs.existsSync(OWN) ? fs.readdirSync(OWN) : [];
 for (const f of ["weaver.game.outbox.jsonl.txt", "weaver.catalog.json", "weaver.settings.json", "weaver.log.crashes.jsonl.txt", "weaver.perf.latest.json"]) {
-    check(`gravou ${f}`, saved.includes(f) && fs.statSync(path.join(own, f)).size > 0, saved.join(", ") || "pasta vazia");
+    check(`gravou ${f}`, saved.includes(f) && fs.statSync(path.join(OWN, f)).size > 0, saved.join(", ") || "pasta vazia");
 }
 try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* o Windows ainda segura um arquivo */ }
 console.log(`motor: ${pass} passaram, ${fail} falharam`);

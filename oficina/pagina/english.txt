@@ -26,5 +26,5 @@ By the button in the main menu, by the pause menu, or with the [b]\[/b] key, whi
 [list]
 [*]Server mods are turned on per world, in the worlds you host. On someone else's server, only your own client mods change.
 [*]Your lists, profiles and measurements stay on your computer.
-[*]The [url=https://github.com/C0ffiz/dst-workshop-weaver]GitHub version[/url] adds Workshop search inside the game, your own edited versions of mods, and AI assistants, with a small program that runs outside the game. With both installed, only the GitHub one works.
+[*]Everything is in this mod. Workshop search inside the game, your own edited versions of mods and the AI assistants also use the [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]companion[/url], a small free program that runs outside the game: you install it with one command.
 [/list]

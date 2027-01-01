@@ -10,7 +10,6 @@ import { tr } from "./lang.mjs";
 import * as S from "./store.mjs";
 import { listZip } from "./zip.mjs";
 
-const SELF = path.basename(S.ROOT);
 const MAX_FILE = 2 * 1024 * 1024;
 const VERSION = 4; // mude quando a análise mudar: invalida o que está guardado
 
@@ -176,7 +175,7 @@ export function scanAll({ force = false, log = () => {} } = {}) {
     const mods = {}, all = [];
     let failed = 0;
     for (const name of S.installedMods()) {
-        if (name === SELF || name.startsWith("wwb-")) continue;
+        if (name.startsWith("wwb-") || S.isWeaver(S.modDir(name))) continue;
         try {
             const s = scanMod(name, { force });
             const hooks = {};

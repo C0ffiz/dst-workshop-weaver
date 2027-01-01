@@ -31,11 +31,12 @@ function alive(d) {
 // uma mudança no código passa a vez para um mais novo
 const CODE = Math.max(...fs.readdirSync(import.meta.dirname).map((f) => Math.floor(fs.statSync(path.join(import.meta.dirname, f)).mtimeMs / 1000)));
 
+let how = "mcp"; // ou "serve": a janela própria, que o instalador pode fechar para atualizar
 export function claimDaemon() {
     return S.withLock(() => {
         const d = S.readJson(DAEMON, null);
         if (alive(d) && d.pid !== process.pid && (d.code ?? 0) >= CODE) return false;
-        S.writeJson(DAEMON, { pid: process.pid, ts: S.now(), code: CODE });
+        S.writeJson(DAEMON, { pid: process.pid, ts: S.now(), code: CODE, how });
         return true;
     });
 }
@@ -253,7 +254,8 @@ export async function cycle({ watch = true, settle = true } = {}) {
 const outboxTime = () => { try { return fs.statSync(S.statePath(OUTBOX)).mtimeMs; } catch { return 0; } };
 
 // roda até stop(). Devolve { stop }.
-export function startLoop({ interval = 2000, log = () => {} } = {}) {
+export function startLoop({ interval = 2000, log = () => {}, own = false } = {}) {
+    how = own ? "serve" : "mcp";
     let stopped = false, timer = null, n = 0, mine = false, seen = 0;
     const beat = Math.max(1, Math.round(15000 / interval)), watch = Math.max(1, Math.round(30000 / interval));
     const tick = async () => {
@@ -263,7 +265,7 @@ export function startLoop({ interval = 2000, log = () => {} } = {}) {
             mine = was && n % beat !== 0 ? true : claimDaemon();
             if (mine) {
                 if (!was) log(tr("cuidando do jogo a partir de agora"));
-                if (!was || n % beat === 0) S.inboxHeartbeat();
+                if (!was || n % beat === 0) { S.giveAll(); S.inboxHeartbeat(); }
                 const r = await cycle({ watch: !was || n % watch === 0 });
                 if (r.processed > 0) log(tr("Mensagens do jogo: {1}", r.processed));
             }
@@ -298,6 +300,7 @@ export function startLoop({ interval = 2000, log = () => {} } = {}) {
 export async function serveOnce() {
     if (!claimDaemon()) return { processed: 0, applied: 0, busy: daemonInfo()?.pid };
     try {
+        S.giveAll();
         S.inboxHeartbeat();
         return await cycle({ settle: false });
     } finally {

@@ -6,6 +6,7 @@ local K = require("ww_ui")
 local Mods = require("ww_mods")
 local Crash = require("ww_crash")
 local Actions = require("ww_actions")
+local Companion = require("ww_companion")
 local ww_game = require("ww_game")
 local Widget = require("widgets/widget")
 
@@ -15,13 +16,13 @@ return function(app, root, screen)
     local selected = nil
 
     local summary = K.text(root, "", L, T, { w = 640, h = 30, size = 21, max = 120 })
-    local scan = K.button(root, tr("Analisar mods"), L + 690, T, 180, 38, function()
+    K.button(root, tr("Analisar mods"), L + 690, T, 180, 38, function()
+        if Companion.missing(app, nil, tr("A análise lê os mods e mostra quais mexem no mesmo lugar e quais fazem a mesma coisa.")) then
+            return
+        end
         app.bridge:emit("scan", {})
         app:toast(tr("Análise pedida. Leva alguns segundos."), "info")
     end)
-    if app.steam then
-        scan:Hide()
-    end
 
     local list
     list = K.list(root, {
@@ -44,9 +45,6 @@ return function(app, root, screen)
     local title = K.text(detail, "", DX, T - 46, { font = HEADERFONT, size = 25, w = DW, h = 32, color = K.C.gold, max = 60 })
     local off = K.button(detail, tr("Desligar este mod"), DX, T - 84, 190, 42, function() page:TurnOff() end)
     local ask = K.button(detail, tr("Pedir a uma IA"), DX + 200, T - 84, 190, 42, function() page:Ask() end)
-    if app.steam then
-        ask:Hide()
-    end
     local body = K.scroll_text(detail, DX, T - 138, DW + 4, 384, { size = 19 })
 
     function page:Items()
@@ -156,8 +154,7 @@ return function(app, root, screen)
             crashes = crashes + (it.kind == "crash" and 1 or 0)
         end
         K.set(summary, (crashes == 0 and tr("Nenhuma queda registrada.") or tr("Quedas registradas: {1}.", crashes))
-            .. (app.steam and "" or " " .. (index == nil and tr("A análise de conflitos ainda não rodou.") or tr("Conflitos analisados {1}.", U.ago(index.updated or 0)))))
-        K.enable(scan, app.companion)
+            .. " " .. (index == nil and tr("A análise de conflitos ainda não rodou.") or tr("Conflitos analisados {1}.", U.ago(index.updated or 0))))
         self:ShowDetail()
     end
 

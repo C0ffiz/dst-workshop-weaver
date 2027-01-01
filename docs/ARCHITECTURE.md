@@ -2,6 +2,8 @@
 
 Three parts that talk through files. Each one works without the others: without the companion and without AI, the mod still manages mods inside the game (only Workshop search goes to the browser).
 
+The mod comes from the Workshop. The companion lives in a folder of its own, outside the game, and `install.ps1` puts it there.
+
 ```
  GAME (Lua)                      COMPANION (Node)                  AIs
  modmain.lua + scripts/ww_*      workspace/ww.mjs serve            Claude Code, Codex,
@@ -102,4 +104,16 @@ The game only opens worlds from the creation screen, in the menu. `ww_worlds` fo
 
 ## The Workshop copy
 
-`oficina/publicar.py` sends only `modinfo.lua`, `modmain.lua`, the icon, `images` and `scripts`. The companion stays out because it would not work: the game lists the files of a Steam mod when it receives it and does not see the ones that show up later in `state/`. `app.steam` (folder `workshop-…`) hides the pages and buttons that depend on it. If the copy in the `mods` folder is also on, the Steam one does nothing (`Main.other_copy`). `spec_oficina.lua` builds and tests exactly what would be sent; `oficina/fontes/imagens.py` redraws the cover and the page's screenshots.
+`oficina/publicar.py` sends only `modinfo.lua`, `modmain.lua`, the icon, `images`, `scripts` and the list of mods AIs may not read. It is the whole mod: what is missing is the companion, which is a program, and a mod cannot install programs.
+
+Until 0.4 there were two Weavers. The companion wrote its answers in `state/`, inside the mod's folder, and the game does not see files that show up later in a mod that came from Steam: it lists them once, when it receives the mod. So the full Weaver had to live in the `mods` folder, and the Workshop one hid half of its pages. Now a copy of everything the game reads goes to `client_save/unsafedata`, which the game reads like any other file (proved in the engine by `tests/motor`), and there is a single mod.
+
+- `ww_companion` tells apart "never installed" (no `inbox.json`: the button to GitHub appears) from "closed" (it says how to open it), and warns when the companion is older than the mod.
+- If a copy in the `mods` folder is also on, the Steam one does nothing (`Main.other_copy`) and says once that there are two. That is how whoever develops the Weaver works.
+- `spec_oficina.lua` builds and tests exactly what would be sent; `oficina/fontes/imagens.py` redraws the cover and the page's screenshots.
+
+## The companion's folder
+
+`install.ps1` downloads the repository, leaves out what only the game or the tests use, and keeps `state/` and `workspace/bin/` from before. `workspace/setup.mjs` does the rest, in the player's language: finds the game (`state/game.json`, or the Steam libraries), takes the old copy out of the `mods` folder, creates the Start menu shortcut and connects the AI tools. Nothing is deleted: the old copy goes to `old-copy/`.
+
+`fs.cpSync` is not used: on Windows, Node 22.23 writes to the wrong folder when the path has an accent, as in `C:\\Users\\João`.
