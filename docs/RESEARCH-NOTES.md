@@ -36,6 +36,8 @@ This file records **facts checked in code or by testing**, so that AIs and peopl
 | Opening links | `VisitURL(url)` |
 | Console | `ExecuteConsoleCommand(fnstr)` runs `loadstring(fnstr)` in the global environment |
 
+**What the Workshop query leaves out** (version 770015, 2027-01-01). `StartWorkshopQuery` lists only subscribed items whose creator app is 245850 (Klei's uploader). For items uploaded as app 322330, `GetWorkshopVersion` stays `""` forever, so the game never shows or fetches their updates; the Steam client does, whenever it notices. `UpdateWorkshopMod` works for them: it asks the server about that one item and downloads it only if it is out of date (seven items in 3 s, nothing downloaded).
+
 - **There is a file sandbox, and it is silent.** A mod reads from anywhere, but only writes to `unsafedata/`. This note used to say the opposite, deduced from the game's scripts, which have permissions that mods do not. Measured in the engine on 2026-12-23: the table is in `ai/MOD-DEVELOPMENT.md` and the test in `tests/motor`.
 - **No DLLs needed**: communication with the outside process can be through files (`io`) or local HTTP (`TheSim:QueryServer`). The `dst-mcp` project uses `QueryServer` with POST to `http://127.0.0.1:8766/exchange` on the real client on Windows.
 - `TheSim:QueryServer` **refuses domains outside a fixed list** (measured in the game on 2026-12-26, version 768999): only Klei's, `127.0.0.1` and `localhost`. For the rest, it writes `tried to access a URL not permitted by the game` to the log and **never calls the callback**: whoever waits for it waits forever. `VisitURL` only opens `http://` and `https://`.

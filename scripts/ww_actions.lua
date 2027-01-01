@@ -327,6 +327,19 @@ function A.outdated(entries)
     return out
 end
 
+-- Os que a consulta do jogo não traz: ela só lista os enviados pelo programa da Klei, e os outros, como o próprio
+-- Weaver, só a Steam atualiza, quando percebe. UpdateWorkshopMod pergunta por um mod direto ao servidor: baixa se
+-- houver versão nova e, se não houver, não faz nada (medido na versão 770015: menos de meio segundo cada).
+function A.unlisted(entries)
+    local out = {}
+    for _, e in ipairs(A.in_world() and {} or entries or {}) do
+        if e.ws_version == "" and not e.downloading then
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
 function A.update(list)
     local n = 0
     for _, e in ipairs(list) do

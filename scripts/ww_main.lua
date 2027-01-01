@@ -44,11 +44,12 @@ function App.new(ctx)
     app.store = app.bridge.store
     app.subscribed = {}   -- inscrições feitas nesta sessão: pasta → título
     app.unsubscribed = {} -- e as canceladas: os arquivos só saem quando o jogo fecha
+    app.asked = {}        -- mods pedidos à Steam: pasta → a versão de antes
     app.sent = {}         -- pedidos ainda não vistos no quadro
     app.excluded_set = App.read_excluded(ctx.root)
     app.session = Session.new(app)
     Reconnect.install()
-    app.t_poll, app.t_dev, app.t_census, app.t_menu = 0, 0, 0, 0
+    app.t_poll, app.t_dev, app.t_census, app.t_menu, app.t_asked = 0, 0, 0, 0, 0
     return app
 end
 
@@ -186,8 +187,59 @@ end
 function App:do_update(list)
     local r = Actions.update(list)
     self:toast(r.text, r.ok and "ok" or "bad")
-    self.downloading = r.ok
+    local known = #Actions.outdated(list) > 0
+    self.downloading = r.ok and known
+    if r.ok then
+        self:watch(list, not known)
+    end
     return r
+end
+
+-- Fica de olho no que foi pedido à Steam e avisa quando a versão nova chega ao disco.
+-- answer: o jogador pediu e ninguém sabe se há versão nova; se nada vier, ele também fica sabendo.
+function App:watch(list, answer)
+    for _, e in ipairs(list) do
+        self.asked[e.name] = { title = e.title, from = string.lower(e.version) }
+    end
+    self.asked_age, self.asked_answer = 0, answer
+end
+
+function App:check_asked()
+    if next(self.asked) == nil then
+        return
+    end
+    if self:context() == "world" then
+        self.asked = {}
+        return
+    end
+    self.asked_age = self.asked_age + 2
+    local done = {}
+    for name, a in pairs(self.asked) do
+        local now = ww_game.version_on_disk(name)
+        if now ~= nil and now ~= a.from then
+            if a.seen == now then -- igual em duas leituras: a Steam já acabou de gravar
+                self.asked[name] = nil
+                ww_game.reread_mod(name)
+                done[#done + 1] = { title = a.title, version = now }
+            end
+            a.seen = now
+        end
+    end
+    if #done > 0 then
+        self.asked_answer = false
+        self:entries(true)
+        self:toast(#done == 1 and tr("{1} foi atualizado para a versão {2}. Recarregue os mods para valer.", done[1].title, done[1].version)
+            or tr("Mods atualizados: {1}. Recarregue os mods para valer.", #done), "ok")
+        if self.screen ~= nil then
+            self.screen:Changed()
+        end
+    elseif self.asked_answer and self.asked_age >= 20 then
+        self.asked_answer = false
+        self:toast(tr("O Steam não trouxe versão nova."), "info")
+    end
+    if self.asked_age >= 60 then
+        self.asked = {}
+    end
 end
 
 -- no menu, relê a pasta de mods enquanto há algo baixando. true = mudou algo
@@ -534,10 +586,21 @@ function App:Frame(dt)
     end
     if self.menu_check then
         self.t_menu = self.t_menu + dt
-        if self.t_menu >= 4 then
-            self.menu_check = false
-            U.safe("atualizações", self.CheckUpdates, self)
+        if self.t_menu >= self.menu_check then
+            if self.menu_check == 4 then
+                U.safe("retrato", self.Snapshot, self)
+            end
+            self.menu_check = self.menu_check + 1
+            if self.t_menu >= 20 or ww_env.workshop_answered() then
+                self.menu_check = nil
+                U.safe("atualizações", self.CheckUpdates, self)
+            end
         end
+    end
+    self.t_asked = self.t_asked + dt
+    if self.t_asked >= 2 then
+        self.t_asked = 0
+        U.safe("mods pedidos", self.check_asked, self)
     end
     if self.world_enter ~= nil then
         self.world_enter = self.world_enter - dt
@@ -549,17 +612,20 @@ function App:Frame(dt)
 end
 
 function App:CheckUpdates()
-    self:Snapshot()
     if not self.settings:get("check_updates") then
         return
     end
-    local out = Actions.outdated(self:entries(true))
-    if #out == 0 then
-        return
-    end
-    if self.settings:get("auto_update") then
-        self:do_update(out)
-    else
+    local entries = self:entries(true)
+    local out, auto = Actions.outdated(entries), self.settings:get("auto_update")
+    if auto then
+        local more = Actions.unlisted(entries) -- em silêncio: só se fala deles se algum mudar
+        if #out > 0 then
+            self:do_update(out)
+        end
+        if #more > 0 and Actions.update(more).ok then
+            self:watch(more)
+        end
+    elseif #out > 0 then
         self:toast(#out == 1 and tr("{1} tem versão nova. Veja no Workshop Weaver.", out[1].title) or tr("Mods com versão nova: {1}. Veja no Workshop Weaver.", #out), "warn")
     end
 end
@@ -860,7 +926,7 @@ function Main.start(ctx)
     ctx.AddClassPostConstruct("screens/redux/multiplayermainscreen", function(main)
         U.safe("menu principal", function()
             app:EnsureHud()
-            app.menu_check = true
+            app.menu_check = 4 -- em segundos de menu
             ww_game.workshop_query()
             if ctx.config("MENU_BUTTON") ~= false then
                 app:MenuButton(main)

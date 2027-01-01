@@ -97,7 +97,11 @@ return function(app, root, screen)
     K.line(root, DX, T - 362, DW)
     K.heading(root, tr("Atualizações"), DX, T - 370, 220)
     local up_all = K.button(root, tr("Atualizar tudo"), DX + 240, T - 370, 170, 36, function()
-        app:do_update(Actions.outdated(app:entries()))
+        local all = Actions.outdated(app:entries())
+        for _, e in ipairs(Actions.unlisted(app:entries())) do
+            all[#all + 1] = e
+        end
+        app:do_update(all)
     end)
     local updates = K.text(root, "", DX, T - 412, { w = DW, h = 76, size = 19, wrap = true, valign = "top" })
     K.check(root, tr("Atualizar sozinho ao abrir o jogo"), DX, T - 492, app.settings:get("auto_update"), function(v)
@@ -328,9 +332,10 @@ return function(app, root, screen)
 
     function page:Refresh()
         self:Installed()
-        local out = Actions.outdated(app:entries())
+        local out, more = Actions.outdated(app:entries()), Actions.unlisted(app:entries())
         if #out == 0 then
-            K.set(updates, tr("Tudo em dia, pelo que o Steam informou."))
+            K.set(updates, #more == 0 and tr("Tudo em dia, pelo que o Steam informou.")
+                or tr("Nenhuma versão nova que o jogo conheça. Ele não acompanha alguns mods ({1}): Atualizar tudo pergunta ao Steam por eles.", #more))
         else
             local names = {}
             for _, e in ipairs(out) do
@@ -338,7 +343,7 @@ return function(app, root, screen)
             end
             K.set(updates, tr("Versões novas ({1}): {2}", #out, U.truncate(table.concat(names, ", "), 170)))
         end
-        K.enable(up_all, #out > 0)
+        K.enable(up_all, #out + #more > 0)
         list:Refresh()
         self:ShowDetail()
     end

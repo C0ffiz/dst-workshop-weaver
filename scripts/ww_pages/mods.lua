@@ -217,7 +217,7 @@ return function(app, root, screen)
         end
         K.enable(config, e.has_config)
         K.enable(mine, e.source ~= "weaver" and e.source ~= "branch" and not app:excluded(e.name))
-        K.enable(update, e.out_of_date and not e.downloading)
+        K.enable(update, #Actions.outdated({ e }) + #Actions.unlisted({ e }) > 0)
         K.enable(link, e.source == "workshop")
         K.enable(hide, e.source ~= "weaver")
         hide:SetHoverText(e.hidden and tr("Voltar a mostrar") or tr("Esconder da lista"), { offset_y = 40, font = NEWFONT_OUTLINE })

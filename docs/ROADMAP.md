@@ -1,11 +1,11 @@
 # Project status
 
-Updated on 2026-12-31, version 0.6.0. Whoever continues should update this file.
+Updated on 2027-01-01, version 0.6.1. Whoever continues should update this file.
 
 ## Done and tested outside the game
 
 - Managing mods: turning on and off, configuring, dependencies, tags, groups (turned on and off as a whole), profiles that can go back to the previous one, favorites, order, search; client and server apart.
-- Workshop: search, install, update, update automatically (optional).
+- Workshop: search, install, update, update automatically (optional), also the mods the game's own query leaves out (seen in the game on 2027-01-01; a real new version arriving this way, only in the test bench).
 - Edited versions of mods with merging of updates, line-by-line changes and points to go back to, all from the screen.
 - Interface in the game's 11 languages, following the game's; English for the others.
 - Arrows and controller reach everything the mouse reaches.

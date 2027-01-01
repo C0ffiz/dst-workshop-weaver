@@ -33,6 +33,7 @@ end
 
 T.test("o jogo abre com o Weaver ligado, sem erro", function()
     ENGINE.ws_versions["workshop-2222"] = "2.2"
+    ENGINE.ws_versions["workshop-1111"], ENGINE.ws_versions["workshop-3333"] = "1.0.0", "3.0"
     boot_game({ enabled = { ["dst-workshop-weaver"] = true, ["workshop-1111"] = true } })
     app = require("ww_main").app
     T.ok(app ~= nil, "ww_main não iniciou")

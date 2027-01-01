@@ -46,6 +46,25 @@ function WG.refresh_mod_info(only_new)
     return ok, err
 end
 
+-- a versão que está no disco agora, sem mexer no que o jogo já leu. nil se não deu para ler
+function WG.version_on_disk(name)
+    local idx = game("KnownModIndex")
+    if idx == nil then
+        return nil
+    end
+    local ok, info = pcall(idx.InitializeModInfo, idx, name)
+    if not ok or type(info) ~= "table" or info.failed or type(info.version) ~= "string" then
+        return nil
+    end
+    return string.lower(U.trim(info.version)) -- como o jogo guarda
+end
+
+-- relê um mod só. Não dentro de um mundo: apaga as opções dele
+function WG.reread_mod(name)
+    local idx = game("KnownModIndex")
+    return pcall(idx.UpdateSingleModInfo, idx, name)
+end
+
 function WG.set_client_enabled(name, on)
     local idx = game("KnownModIndex")
     if idx == nil then

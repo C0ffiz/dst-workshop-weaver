@@ -102,6 +102,16 @@ function E.workshop_version(name)
     return (ok and type(v) == "string") and v or ""
 end
 
+-- a consulta do jogo já respondeu? Leva uns segundos depois do menu; até lá, mod nenhum tem versão publicada
+function E.workshop_answered()
+    for _, name in ipairs(E.dir_names()) do
+        if Mods.is_workshop(name) and E.workshop_version(name) ~= "" then
+            return true
+        end
+    end
+    return false
+end
+
 -- nome da pasta → true para o que está carregado nesta sessão do jogo
 function E.loaded_set()
     local mm = game("ModManager")
