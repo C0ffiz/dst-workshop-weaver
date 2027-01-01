@@ -226,6 +226,74 @@ T.test("página Workshop: busca, resultado, instalação com confirmação", fun
     T.eq(#ENGINE.updated, 1)
 end)
 
+T.test("página Workshop: só inscritos, com e sem companheiro, e desinscrever", function()
+    local s = top()
+    s:Open("mods") s:Open("workshop")
+    companion(false)
+    click(s, "Só inscritos")
+    local function shown()
+        local out = {}
+        for _, it in ipairs(s.page:Listed()) do out[#out + 1] = it.title end
+        return table.concat(out, ", ")
+    end
+    T.eq(shown(), "Baús Maiores, Painel Avançado, Relógio de Bolso", "na hora, em ordem, sem os locais")
+    shot("workshop-inscritos")
+    T.ok(find_button(s, "Buscar no navegador") == nil and find_button(s, "Anterior") == nil)
+    click(s, "Desinscrever")
+    T.eq(top().name, "PopupDialogScreen", "sem o companheiro, explica")
+    TheFrontEnd:PopScreen()
+    T.eq(last_request("workshop.unsubscribe"), nil)
+    companion(true)
+    click(s, "Ver todos")
+    T.ok(find_button(s, "Anterior") ~= nil, "voltou à busca")
+    T.eq(last_request("workshop.search").kind, "client", "com o filtro que tinha")
+    click(s, "Só inscritos")
+    local req = last_request("workshop.mine").req
+    T.state_write("shared/workshop-search.json", ([[{"req":"%s","total":2,"page":1,"items":[
+        {"id":"1111","title":"Pocket Watch","style":"client","tags":[],"desc":"x","subs":1200,"votes":0,"size":2048,"updated":1700000000},
+        {"id":"777","title":"Ainda Baixando","style":"client","version":"2.0","tags":["hud"],"desc":"y","subs":5,"votes":0,"size":10,"updated":1700000000}]}]]):format(req))
+    ENGINE.advance(0.6)
+    T.eq(shown(), "Ainda Baixando, Relógio de Bolso", "a Steam manda: o que só veio de um servidor sai, e o que falta baixar entra; o título é o do jogo")
+    s.page:Pick("1111")
+    shot("workshop-inscritos-steam")
+    local e = s.page.installed["workshop-1111"]
+    if not e.enabled then require("ww_actions").set_client(e, true) app:entries(true) s.page:Refresh() end
+    click(s, "Desinscrever")
+    shot("workshop-desinscrever")
+    T.eq(last_request("workshop.unsubscribe"), nil, "nada antes de confirmar")
+    click(top(), "Desinscrever")
+    local ask = last_request("workshop.unsubscribe")
+    T.eq(ask.id, "1111")
+    T.ok(find_button(s, "Aguarde…") ~= nil)
+    T.state_write("shared/workshop-action.json", '{"req":"' .. ask.req .. '","error":"a Steam não está aberta"}')
+    ENGINE.advance(0.6)
+    T.ok(find_button(s, "Desinscrever") ~= nil, "não deu: continua inscrito")
+    click(s, "Desinscrever") click(top(), "Desinscrever")
+    T.state_write("shared/workshop-action.json", '{"req":"' .. last_request("workshop.unsubscribe").req .. '","done":true}')
+    ENGINE.advance(0.6)
+    T.ok(app.unsubscribed["workshop-1111"] and find_button(s, "Instalar") ~= nil, "dá para voltar atrás")
+    T.eq(KnownModIndex:IsModEnabled("workshop-1111"), false, "desligou junto")
+    shot("workshop-desinscrito")
+    local n = #ENGINE.subscribed
+    click(s, "Instalar") click(top(), "Instalar")
+    T.ok(app.subscribed["workshop-1111"] == nil, "os arquivos ainda estão aqui: nada a baixar")
+    T.ok(#ENGINE.subscribed == n + 1 and find_button(s, "Desinscrever") ~= nil, "voltou")
+    require("ww_actions").set_client(app:entries(true)[1] and require("ww_mods").by_name(app:entries())["workshop-1111"], true) -- como estava, para os testes seguintes
+    click(s, "Ver todos")
+    -- na busca: tem os arquivos (vieram de um servidor), mas a Steam diz que não assina
+    local function search(flag)
+        s.page:Search()
+        T.state_write("shared/workshop-search.json", ([[{"req":"%s","total":1,"page":1,"items":[{"id":"1111","title":"Pocket Watch","style":"client","tags":[],"desc":"x","subs":1,"votes":0,"size":1,"updated":1700000000,"mine":%s}]}]]):format(last_request("workshop.search").req, flag))
+        ENGINE.advance(0.6)
+    end
+    search("false")
+    T.ok(find_button(s, "Instalar") ~= nil and find_button(s, "Desinscrever") == nil, "não inscrito")
+    search("true")
+    T.ok(find_button(s, "Desinscrever") ~= nil, "inscrito")
+    search("null")
+    T.ok(find_button(s, "Desinscrever") ~= nil, "a Steam não disse: vale ter os arquivos")
+end)
+
 T.test("abrir a pasta do mod: pede ao companheiro; sem ele, mostra onde está", function()
     local s = top()
     s:Open("mods")

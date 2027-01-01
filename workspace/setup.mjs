@@ -1,6 +1,6 @@
 // setup.mjs — prepara o companheiro: acha o jogo, tira a cópia antiga do Weaver da
 // pasta mods, e liga e desliga o que fica FORA desta pasta (ferramentas de IA,
-// instruções globais, menu Iniciar e o início junto com o Windows).
+// instruções globais, menu Iniciar e as opções de inicialização do jogo na Steam).
 // Quem chama: install.ps1, install-uninstall.bat ou `node workspace/ww.mjs setup`.
 //
 // O mod, que vem da Oficina, funciona no jogo sem nada disto.
@@ -18,11 +18,12 @@ import { fileURLToPath } from "node:url";
 import { tr } from "./lib/lang.mjs";
 import * as S from "./lib/store.mjs";
 import { FORMATS, SERVER, USER_MCP, USER_RULES, tomlBlock } from "./lib/adapters.mjs";
-import { daemonInfo, daemonReady } from "./lib/bridge.mjs";
+import { daemonInfo } from "./lib/bridge.mjs";
+import { LAUNCHER, buildLauncher, configFiles, opensWithGame, setLaunch } from "./lib/steam.mjs";
 
 const HOME = process.env.WW_HOME || os.homedir();
 const PROGRAMS = path.join(process.env.WW_HOME ? path.join(HOME, "AppData", "Roaming") : process.env.APPDATA || HOME, "Microsoft", "Windows", "Start Menu", "Programs");
-const AUTOSTART = path.join(PROGRAMS, "Startup", "Workshop Weaver.cmd");
+const AUTOSTART = path.join(PROGRAMS, "Startup", "Workshop Weaver.cmd"); // até a 0.5, abria com o Windows
 const SHORTCUT = path.join(PROGRAMS, "Workshop Weaver.lnk");
 const WORKSHOP = "https://steamcommunity.com/sharedfiles/filedetails/?id=3866393074";
 const SCRIPT = path.join(S.ROOT, "workspace", "mcp-server.mjs").replace(/\\/g, "/");
@@ -217,31 +218,56 @@ function migrate(old) {
     fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     say("  " + tr("A cópia saiu da pasta mods e está guardada em {1}.", kept));
     const ai = items.some((x) => ["json", "claude"].includes(x.kind) || (x.kind === "block" && x.format === "toml"));
-    if (ai) install({ rules: items.some((x) => x.kind === "block" && x.format === "md"), autostart: false });
-    if (items.some((x) => x.kind === "file")) startWithWindows();
+    if (ai) install({ rules: items.some((x) => x.kind === "block" && x.format === "md") });
     return 0;
+}
+
+// O install.ps1 vai tirar o companheiro daqui. 3: as opções de inicialização da Steam ainda chamam o
+// abridor, então ele precisa ficar, ou o jogo não abriria
+async function leave(quiet) {
+    const r = uninstall();
+    S.takeBack();
+    if (!opensWithGame()) return r;
+    const rl = quiet ? null : terminal();
+    try {
+        const go = quiet ? false : await asker(rl)("\n" + tr("As opções de inicialização do jogo ainda chamam o companheiro. Tirar de lá? A Steam fecha e abre de novo."), true);
+        if (go) { await setLaunch(false); return r; }
+    } catch (err) { say(tr("Não deu: {1}.", err.message)); } finally { rl?.close(); }
+    say(tr("Um arquivo fica, {1}, para o jogo continuar abrindo. Para tirá-lo, limpe antes as opções de inicialização do jogo na Steam.", LAUNCHER));
+    return 3;
 }
 
 // ---------------------------------------------------------------- menu Iniciar
 
+// O atalho abre o jogo já com o companheiro, ou o companheiro para o jogo que já está aberto
 function shortcut() {
     if (process.platform !== "win32") return;
+    const why = buildLauncher();
+    if (why) say(tr("O companheiro vai abrir numa janela: {1}.", why));
+    const [target, args] = why && !fs.existsSync(LAUNCHER) ? [process.execPath, `"${CLI}" serve`] : [LAUNCHER, ""];
+    if (fs.existsSync(AUTOSTART)) fs.rmSync(AUTOSTART, { force: true });
     const q = (s) => `'${s.replaceAll("'", "''")}'`;
     fs.mkdirSync(PROGRAMS, { recursive: true });
     const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-        `$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${q(SHORTCUT)});$s.TargetPath=${q(process.execPath)};$s.Arguments=${q(`"${CLI}" serve`)};$s.WorkingDirectory=${q(S.ROOT)};$s.WindowStyle=7;$s.Save()`], { windowsHide: true });
+        `$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${q(SHORTCUT)});$s.TargetPath=${q(target)};$s.Arguments=${q(args)};$s.WorkingDirectory=${q(S.ROOT)};$s.WindowStyle=7;$s.Save()`], { windowsHide: true });
     if (r.status === 0) remember({ kind: "file", file: SHORTCUT, created: true });
 }
 
-function startWithWindows() {
-    const text = `@echo off\r\nchcp 65001 >nul\r\nstart "Workshop Weaver" /min "${process.execPath}" "${CLI}" serve\r\n`;
-    remember({ kind: "file", file: AUTOSTART, created: true });
-    writeText(AUTOSTART, text);
-    say(`${tr("Início com o Windows")}: ${WORD.ok}  (${AUTOSTART})`);
-    return 0;
+// O companheiro abre e fecha com o jogo: nada fica rodando com ele fechado, nem abre com o Windows.
+async function openWithGame(ask) {
+    if (process.platform !== "win32" || !fs.existsSync(LAUNCHER) || opensWithGame()) return;
+    const byHand = tr("Para fazer você mesmo, cole isto na Steam, em Don't Starve Together > Propriedades > Opções de inicialização: {1}", `"${LAUNCHER}" %command%`);
+    if (!configFiles().length) return say("\n" + byHand);
+    if (!await ask(tr("Abrir o companheiro junto com o jogo, sem janela, e fechar com ele? A Steam fecha e abre de novo, para guardar isso nas opções de inicialização do jogo."), true)) {
+        return say(tr("Tudo bem. Quando quiser o companheiro, abra o jogo por {1}, no menu Iniciar.", "Workshop Weaver"));
+    }
+    try {
+        await setLaunch(true);
+        say("  " + tr("Pronto: ele abre e fecha com o jogo."));
+    } catch (err) { say("  " + tr("Não deu: {1}.", err.message) + " " + byHand); }
 }
 
-function install({ rules = false, autostart = false, only = null } = {}) {
+function install({ rules = false, only = null } = {}) {
     if (noGame()) say(noGame());
     const want = (name) => !only || only.some((o) => name.toLowerCase().includes(o.trim().toLowerCase()));
     let n = 0;
@@ -269,7 +295,6 @@ function install({ rules = false, autostart = false, only = null } = {}) {
         say(tr("Instruções globais:"));
         for (const t of USER_RULES) if (want(t.name) && fs.existsSync(at(t.home))) row(t.name, putBlock(at(t.file), "md", RULE), at(t.file));
     }
-    if (autostart) startWithWindows();
     say("\n" + tr("Feche e abra as ferramentas de IA para elas verem o servidor."));
     return 0;
 }
@@ -307,7 +332,7 @@ function check() {
     say(`Node: ${process.versions.node}`);
     say(`Git: ${git.status === 0 ? git.stdout.trim().replace("git version ", "") : tr("não achei; só as versões editadas de mods precisam dele ({1})", "git-scm.com")}`);
     say(`${tr("Companheiro")}: ${d ? tr("ligado") : tr("desligado")}`);
-    say(`${tr("Início com o Windows")}: ${fs.existsSync(AUTOSTART) ? tr("sim") : tr("não")}`);
+    say(`${tr("Abre com o jogo")}: ${opensWithGame() ? tr("sim") : tr("não")}`);
     say(tr("Ferramentas de IA:"));
     say(`  Claude Code        ${hasClaude() ? registered(has("claude mcp")) : tr("não achei o comando {1}", "claude")}`);
     for (const t of USER_MCP) if (fs.existsSync(at(t.home))) say(`  ${t.name.padEnd(18)} ${registered((readText(fileOf(t)) ?? "").includes(SCRIPT))}`);
@@ -324,8 +349,7 @@ function closeCompanion() {
 // Depois de o install.ps1 pôr os arquivos no lugar. again: já estava instalado, e só se pergunta o que é novo
 async function first({ again = false, quiet = false } = {}) {
     const rl = quiet ? null : terminal();
-    const letter = tr("s");
-    const yes = async (q) => !quiet && (await rl.question(`${q} [${letter}/N] `)).trim().toLowerCase().startsWith(letter);
+    const yes = quiet ? async () => false : asker(rl);
     try {
         say(`\nWorkshop Weaver ${S.WW_VERSION}\n`);
         if (!S.GAME_ROOT) {
@@ -345,21 +369,28 @@ async function first({ again = false, quiet = false } = {}) {
             say("  " + tr("No jogo, confira em Mods se o Workshop Weaver da Oficina está ligado."));
         }
         shortcut();
+        say();
+        await openWithGame(yes);
         if (!again) {
-            if (process.platform === "win32" && !fs.existsSync(AUTOSTART) && await yes("\n" + tr("Abrir o companheiro junto com o Windows (usa cerca de 50 MB de memória)?"))) startWithWindows();
             const tools = [...(hasClaude() ? ["Claude Code"] : []), ...USER_MCP.filter((t) => fs.existsSync(at(t.home))).map((t) => t.name)];
             if (tools.length && await yes("\n" + tr("Registrar nas ferramentas de IA que você tem ({1})?", tools.join(", ")))) install();
         }
         say();
-        if (!quiet && !process.env.WW_HOME) openCompanion();
+        if (!quiet && gameRunning()) openCompanion();
         if (!S.modDir("workshop-3866393074") && !oldCopies().length) say("\n" + tr("Falta o mod: assine na Oficina e ligue em Mods. {1}", WORKSHOP));
-        if (process.platform === "win32") say("\n" + tr("Pronto. Para abrir o companheiro depois: {1}, no menu Iniciar. Para atualizar ou tirar, rode o mesmo comando de novo.", "Workshop Weaver"));
+        say("\n" + tr("Pronto. Para atualizar ou tirar o companheiro, rode o mesmo comando de novo."));
         return 0;
     } finally { rl?.close(); }
 }
 
 function openCompanion() {
-    if (daemonReady()) { say(tr("O companheiro já está rodando.")); return 0; }
+    if (daemonInfo()) { say(tr("O companheiro já está rodando.")); return 0; }
+    if (fs.existsSync(LAUNCHER)) {
+        if (!gameRunning()) { say(tr("O companheiro trabalha com o jogo aberto. Abra o jogo por {1}, no menu Iniciar.", "Workshop Weaver")); return 0; }
+        spawn(LAUNCHER, [], { detached: true, stdio: "ignore" }).unref();
+        say(tr("Companheiro aberto, sem janela. Ele fecha com o jogo."));
+        return 0;
+    }
     if (process.platform !== "win32") { say(tr("Para abrir o companheiro: {1}", `node "${CLI}" serve`)); return 0; }
     // janela própria, que continua aberta quando esta fechar
     spawn("cmd.exe", ["/d", "/s", "/c", `"start "Workshop Weaver" "${process.execPath}" "${CLI}" serve"`], { detached: true, stdio: "ignore", windowsVerbatimArguments: true }).unref();
@@ -382,46 +413,52 @@ function terminal() {
     };
 }
 
+// a pergunta mostra em maiúscula o que o Enter sozinho responde
+const asker = (rl) => async (q, usual = false) => {
+    const y = tr("s");
+    const a = (await rl.question(`${q} [${usual ? `${y.toUpperCase()}/n` : `${y}/N`}] `)).trim().toLowerCase();
+    return a === "" ? usual : a.startsWith(y);
+};
+
 async function menu() {
-    const rl = terminal();
-    const letter = tr("s");
-    const yes = async (q) => (await rl.question(`${q} [${letter}/N] `)).trim().toLowerCase().startsWith(letter);
+    const rl = terminal(), yes = asker(rl);
     try {
         say(`\nWorkshop Weaver ${S.WW_VERSION}\n\n${tr("O companheiro busca no Workshop, abre pastas e cuida das suas versões de mods. O resto do mod funciona sem ele. Aqui você liga o companheiro e as IAs.")}\n`);
-        [tr("Abrir o companheiro agora"), tr("Instalar: registrar nas ferramentas de IA"), tr("Remover tudo que a instalação fez"), tr("Verificar"), tr("Sair")].forEach((x, i) => say(`  ${i + 1}  ${x}`));
+        [tr("Abrir o companheiro agora"), tr("Abrir o companheiro junto com o jogo"), tr("Instalar: registrar nas ferramentas de IA"), tr("Remover tudo que a instalação fez"), tr("Verificar"), tr("Sair")].forEach((x, i) => say(`  ${i + 1}  ${x}`));
         say();
         const c = (await rl.question(tr("Escolha:") + " ")).trim();
         say();
-        if (c === "1") {
-            openCompanion();
-            if (!fs.existsSync(AUTOSTART) && await yes(tr("Abrir o companheiro junto com o Windows (usa cerca de 50 MB de memória)?"))) startWithWindows();
+        if (c === "1") return openCompanion();
+        if (c === "2") {
+            if (!fs.existsSync(LAUNCHER)) shortcut();
+            if (opensWithGame()) say(tr("Pronto: ele abre e fecha com o jogo."));
+            else await openWithGame(yes);
             return 0;
         }
-        if (c === "2") {
+        if (c === "3") {
             const rules = await yes(tr("Acrescentar uma linha sobre o Weaver nas instruções globais das IAs?"));
-            const autostart = await yes(tr("Abrir o companheiro junto com o Windows (usa cerca de 50 MB de memória)?"));
             say();
-            return install({ rules, autostart });
+            return install({ rules });
         }
-        if (c === "3") return uninstall();
-        if (c === "4") return check();
+        if (c === "4") return uninstall();
+        if (c === "5") return check();
         return 0;
     } finally { rl.close(); }
 }
 
 export async function main(mode, flags = {}) {
     if (!mode) return menu();
-    if (mode === "install") return install({ rules: flags.rules === true, autostart: flags.autostart === true, only: typeof flags.only === "string" ? flags.only.split(",") : null });
-    if (mode === "uninstall") { const r = uninstall(); if (flags.all) S.takeBack(); return r; }
+    if (mode === "install") return install({ rules: flags.rules === true, only: typeof flags.only === "string" ? flags.only.split(",") : null });
+    if (mode === "uninstall") return flags.all ? leave(flags.quiet === true) : uninstall();
     if (mode === "check") return check();
     if (mode === "companion") return openCompanion();
-    if (mode === "autostart") return startWithWindows();
+    if (mode === "with-game") { await setLaunch(flags.dir !== "off"); return check(); }
     if (mode === "game") return setGame(flags.dir);
     if (mode === "first") return first({ quiet: flags.quiet === true });
     if (mode === "updated") return first({ again: true, quiet: flags.quiet === true });
     if (mode === "close") return closeCompanion();
     if (mode === "migrate") { for (const old of oldCopies()) migrate(old); return 0; }
-    say("uso: setup [install [--rules] [--autostart] [--only=codex,cursor] | uninstall | check | companion | autostart | game <pasta> | migrate]");
+    say("uso: setup [install [--rules] [--only=codex,cursor] | uninstall | check | companion | with-game [off] | game <pasta> | migrate]");
     return 2;
 }
 

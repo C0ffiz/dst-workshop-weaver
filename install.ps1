@@ -1,7 +1,8 @@
 # Workshop Weaver companion for Windows: installs, updates and uninstalls the part that runs outside the game.
 #   iwr -useb https://raw.githubusercontent.com/C0ffiz/dst-workshop-weaver/main/install.ps1 | iex
 # The mod itself comes from the Steam Workshop. This puts the companion in %LOCALAPPDATA%\Workshop Weaver, with its own copy of
-# Node.js if this PC has none, and then workspace\setup.mjs asks the rest: an old copy in the mods folder, AI tools, start with Windows.
+# Node.js if this PC has none, and then workspace\setup.mjs asks the rest: an old copy in the mods folder, opening with the game, AI tools.
+# Where it is already installed, it asks whether to update or to uninstall.
 # Your data (the state folder) is never touched, not even when uninstalling.
 #   install.ps1 [-Folder "C:\another\place"] [-Uninstall] [-Quiet] [-From "https://.../another.zip" or a zip on this PC]
 # Exit code: 0 done, 1 gave up, 2 error.
@@ -29,14 +30,21 @@ $weaver = {
     try {
         $had = Test-Path -LiteralPath $setup
         if ($had -and -not $Quiet -and -not $Uninstall) {
-            $a = Read-Host "The companion is already installed in $dir`nPress Enter to update it, or type U to uninstall"
-            if ($a.Trim() -match '^[uU]') { $Uninstall = $true }
+            Write-Host "The companion is already installed in $dir`n`n  1  Update`n  2  Uninstall`n  3  Cancel`n"
+            do { $a = "$(Read-Host '1, 2 or 3 (Enter = 1)')".Trim() } while ($a -notin '', '1', '2', '3')
+            if ($a -eq '3') { $result.code = 1; return }
+            $Uninstall = $a -eq '2'
         }
         $node = FindNode
         if ($Uninstall) {
             if (-not $had) { Write-Host 'The companion is not installed here.'; $result.code = 1; return }
-            if ($node) { & $node $setup close; & $node $setup uninstall --all }
-            Get-ChildItem -LiteralPath $dir -Force | Where-Object { $_.Name -notin 'state', 'old-copy' } | Remove-Item -Recurse -Force
+            $keep = @('state', 'old-copy')
+            if ($node) {
+                & $node $setup close
+                & $node $setup uninstall --all $(if ($Quiet) { '--quiet' })
+                if ($LASTEXITCODE -eq 3) { $keep += 'Workshop Weaver.exe' } # Steam still starts the game through it
+            }
+            Get-ChildItem -LiteralPath $dir -Force | Where-Object { $_.Name -notin $keep } | Remove-Item -Recurse -Force
             Write-Host "`nUninstalled. The mod keeps working in the game without it. Your data stays in $dir\state"
             return
         }

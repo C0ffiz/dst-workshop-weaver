@@ -2,6 +2,12 @@
 
 One part per version, newest on top. The version's text goes to the change notes on the Workshop.
 
+## 0.6.0
+
+The companion now opens and closes with the game, in the background and without a window. Nothing stays running when the game is closed, and nothing opens with Windows. Whoever already has it: run the same command again. It asks whether to update, uninstall or cancel.
+
+The Workshop page has a new button, Subscribed only, to see just your subscriptions, and each mod you have can be unsubscribed right there.
+
 ## 0.5.0
 
 One Weaver, not two. The Workshop copy and the GitHub one were different mods with the same name, and many people ended up with both. Now everything is in this one.

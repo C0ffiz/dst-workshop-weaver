@@ -12,7 +12,8 @@ import * as S from "./store.mjs";
 import * as B from "./branches.mjs";
 import { scanAll } from "./scan.mjs";
 import { importMod } from "./scaffold.mjs";
-import { searchForGame } from "./workshop.mjs";
+import { mineForGame, searchForGame } from "./workshop.mjs";
+import { unsubscribe } from "./steam.mjs";
 import { tr } from "./lang.mjs";
 
 const OUTBOX = "game/outbox.jsonl";
@@ -164,6 +165,20 @@ const HANDLERS = {
         let r;
         try { r = await searchForGame(d); } catch (err) { r = { error: String(err?.message ?? err) }; }
         S.writeJson("shared/workshop-search.json", { req: d.req ?? null, ts: S.now(), ...r });
+    },
+
+    // a lista "Só inscritos" e o botão Desinscrever da mesma página
+    "workshop.mine": async (d, msg) => {
+        if (late(msg)) return;
+        let r;
+        try { r = await mineForGame(); } catch (err) { r = { error: String(err?.message ?? err) }; }
+        S.writeJson("shared/workshop-search.json", { req: d.req ?? null, ts: S.now(), ...r });
+    },
+    "workshop.unsubscribe": async (d, msg) => {
+        if (late(msg)) return;
+        let r = { done: true };
+        try { await unsubscribe(d.id); } catch (err) { r = { error: String(err?.message ?? err) }; }
+        S.writeJson("shared/workshop-action.json", { req: d.req ?? null, id: String(d.id), ts: S.now(), ...r });
     },
 
     "folder.open": (d, msg) => {

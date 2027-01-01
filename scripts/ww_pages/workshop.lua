@@ -17,20 +17,29 @@ return function(app, root, screen)
     local q = app.ws_query or { text = "", kind = "client", sort = "totaluniquesubscribers", page = 1 }
     app.ws_query = q
     local selected, results = nil, app.ws_results
+    local mine -- a resposta da Steam sobre as inscrições, com "Só inscritos" ligado
 
     local function go(first)
         if first then
             q.page = 1
         end
-        page:Search()
+        if app.ws_mine then
+            page:ShowMine()
+        else
+            page:Search()
+        end
     end
 
-    local field = K.field(root, tr("Buscar no Workshop"), L, T, 250, 36, {
+    local field = K.field(root, tr("Buscar no Workshop"), L, T, 220, 36, {
         value = q.text, on_enter = function(s) q.text = s go(true) end,
     })
-    K.button(root, tr("Buscar"), L + 256, T, 100, 36, function() q.text = field:Get() go(true) end)
-    K.spinner(root, Workshop.KINDS, q.kind, L + 366, T, 220, 36, function(v) q.kind = v go(true) end)
-    K.spinner(root, Workshop.SORTS, q.sort, L + 592, T, 278, 36, function(v) q.sort = v go(true) end)
+    K.button(root, tr("Buscar"), L + 226, T, 90, 36, function() q.text = field:Get() go(true) end)
+    local only = K.button(root, tr("Só inscritos"), L + 322, T, 140, 36, function() page:Mine(not app.ws_mine) end)
+    local kinds = K.spinner(root, Workshop.KINDS, q.kind, L + 468, T, 190, 36, function(v)
+        if not page.still then q.kind = v go(true) end
+    end)
+    local sorts = K.spinner(root, Workshop.SORTS, q.sort, L + 660, T, 210, 36, function(v) q.sort = v go(true) end)
+    local how_many = K.text(root, "", L + 660, T - 6, { w = 210, h = 26, size = 20, align = "right", color = K.C.dim })
 
     ------------------------------------------------------------ resultados
     local list -- antes: o clique da linha usa a própria lista
@@ -45,8 +54,11 @@ return function(app, root, screen)
         apply = function(row, it)
             K.set(row.title, it.title)
             local kind = it.style == "client" and tr("Cliente") or it.style == "all_clients" and tr("Servidor e todos") or it.style == "server_only" and tr("Só servidor") or tr("Tipo não informado")
-            K.set(row.info, kind .. "  |  " .. tr("inscritos: {1}", U.fmt_big(it.subs)))
-            K.set(row.state, page.installed[it.name] and tr("Instalado") or app.subscribed[it.name] and tr("Baixando") or "")
+            K.set(row.info, kind .. (it.subs ~= nil and it.subs > 0 and "  |  " .. tr("inscritos: {1}", U.fmt_big(it.subs)) or ""))
+            local e, out = page.installed[it.name], app.unsubscribed[it.name]
+            K.set(row.state, out and tr("Desinscrito") or app.subscribed[it.name] and tr("Baixando") or not app.ws_mine and page:Have(it) and tr("Inscrito") or e == nil and ""
+                or e.enabled and tr("Ligado") or tr("Desligado"))
+            row.state:SetColour(unpack((out or e ~= nil and not e.enabled and (app.ws_mine or not page:Have(it))) and K.C.dim or K.C.ok))
             if selected ~= nil and it.id == selected.id then row.hit:Select() else row.hit:Unselect() end
         end,
     })
@@ -69,7 +81,13 @@ return function(app, root, screen)
     local title = K.text(detail, "", DX, T - 46, { font = HEADERFONT, size = 26, w = DW, h = 34, color = K.C.gold, max = 60 })
     local meta = K.text(detail, "", DX, T - 80, { w = DW, h = 24, size = 19, color = K.C.link, max = 90 })
     local meta2 = K.text(detail, "", DX, T - 104, { w = DW, h = 22, size = 18, color = K.C.dim, max = 90 })
-    local subscribe = K.button(detail, tr("Instalar"), DX, T - 136, 170, 42, function() page:Subscribe() end)
+    local subscribe = K.button(detail, tr("Instalar"), DX, T - 136, 170, 42, function()
+        if page:Have(selected) then
+            page:Unsubscribe()
+        else
+            page:Subscribe()
+        end
+    end)
     K.button(detail, tr("Ver no navegador"), DX + 180, T - 136, 190, 42, function()
         app.browsed = Actions.open_page(selected.name).ok or app.browsed
     end)
@@ -91,6 +109,27 @@ return function(app, root, screen)
         self.installed = Mods.by_name(app:entries())
     end
 
+    -- inscrito, pelo que se sabe: o que a Steam disse ou, sem ela, ter os arquivos (que também podem ter vindo de um servidor)
+    function page:Have(it)
+        if app.unsubscribed[it.name] then
+            return false
+        end
+        if it.mine ~= nil then
+            return it.mine
+        end
+        local e = self.installed[it.name]
+        return e ~= nil and e.source == "workshop"
+    end
+
+    -- o que a Steam acabou de dizer vale mais do que o que lembrávamos: a pessoa pode ter mexido no navegador
+    function page:Heard(items)
+        for _, it in ipairs(items) do
+            if it.mine then
+                app.unsubscribed[it.name] = nil
+            end
+        end
+    end
+
     function page:ShowDetail()
         if selected == nil then
             detail:Hide()
@@ -99,12 +138,17 @@ return function(app, root, screen)
         detail:Show()
         local it = selected
         K.set(title, it.title)
-        K.set(meta, tr("inscritos: {1}", U.fmt_big(it.subs)) .. "   |   " .. tr("votos: {1}", U.fmt_big(it.votes)) .. "   |   " .. Workshop.format_size(it.size))
-        K.set(meta2, (it.version ~= nil and tr("versão {1}", it.version) .. "   |   " or "") .. tr("atualizado {1}", U.ago(it.updated))
-            .. (#it.tags > 0 and "   |   " .. table.concat(it.tags, ", ") or ""))
-        local have = self.installed[it.name] ~= nil
-        subscribe:SetText(have and tr("Já instalado") or app.subscribed[it.name] and tr("Baixando…") or tr("Instalar"))
-        K.enable(subscribe, not have and not app.subscribed[it.name])
+        local known = it.subs ~= nil and it.updated > 0 -- sem o companheiro, dos inscritos só se sabe o que o jogo sabe
+        local votes = known and it.votes > 0 and tr("votos: {1}", U.fmt_big(it.votes)) .. "   |   " or ""
+        K.set(meta, known and tr("inscritos: {1}", U.fmt_big(it.subs)) .. "   |   " .. votes .. Workshop.format_size(it.size) or "")
+        local more = {}
+        if it.version ~= nil then more[#more + 1] = tr("versão {1}", it.version) end
+        if known then more[#more + 1] = tr("atualizado {1}", U.ago(it.updated)) end
+        if #it.tags > 0 then more[#more + 1] = table.concat(it.tags, ", ") end
+        K.set(meta2, table.concat(more, "   |   "))
+        local busy = self.leaving == it.name
+        subscribe:SetText(busy and tr("Aguarde…") or self:Have(it) and tr("Desinscrever") or app.subscribed[it.name] and tr("Baixando…") or tr("Instalar"))
+        K.enable(subscribe, not busy and (self:Have(it) or not app.subscribed[it.name]))
         local warn = ""
         if it.style ~= "client" and app:context() == "world" then
             warn = tr("Este mod é de servidor: só funciona se quem hospeda ligar.") .. "\n\n"
@@ -126,7 +170,83 @@ return function(app, root, screen)
         self:ShowDetail()
     end
 
+    -- "Só inscritos": a lista do jogo na hora e, com o companheiro, os números da Steam logo depois
+    function page:Mine(on)
+        if on and not app.ws_mine then
+            q.search_kind, q.kind = q.kind, "all" -- das inscrições, primeiro todas
+        elseif not on then
+            q.kind = q.search_kind or q.kind
+        end
+        app.ws_mine = on or nil
+        self.still = true -- o seletor do jogo avisa também quando somos nós que mudamos
+        kinds:SetSelected(q.kind)
+        self.still = nil
+        only:SetText(on and tr("Ver todos") or tr("Só inscritos"))
+        if on then
+            sorts:Hide()
+        else
+            sorts:Show()
+            K.set(how_many, "")
+            return go(true)
+        end
+        Workshop.cancel()
+        mine, selected, self.offline = nil, nil, false
+        outside:Hide()
+        get:Hide()
+        K.set(pages, "")
+        prev:Hide()
+        nxt:Hide()
+        self:ShowMine()
+        if app:check_companion() then
+            Workshop.mine(app, function(r, err)
+                if r == nil then
+                    app:toast(tr("A Steam não contou as inscrições: {1}.", err), "warn")
+                    return
+                end
+                mine = r
+                self:Heard(r.items)
+                self:ShowMine()
+            end)
+        end
+    end
+
+    function page:ShowMine()
+        local words, items = U.fold(U.trim(q.text or "")), {}
+        for _, it in ipairs(Workshop.join(Workshop.here(app:entries()), mine)) do
+            local style = it.style == "server_only" and "server" or it.style
+            if (words == "" or U.fold(it.title):find(words, 1, true) ~= nil) and (q.kind == "all" or style == q.kind) then
+                items[#items + 1] = it
+            end
+        end
+        table.sort(items, function(a, b)
+            local x, y = U.fold(a.title), U.fold(b.title)
+            if x ~= y then return x < y end
+            return a.id < b.id
+        end)
+        local before = selected ~= nil and selected.id or nil
+        selected = items[1]
+        for _, it in ipairs(items) do
+            if it.id == before then selected = it end
+        end
+        K.set(how_many, tr("Inscrições: {1}", #items))
+        list:Set(items, true)
+        list:Empty(tr("Nenhum mod inscrito com este filtro."))
+        self:ShowDetail()
+    end
+
+    -- para os testes: o que a lista mostra, e escolher uma linha
+    function page:Listed() return list.items or {} end
+    function page:Pick(id)
+        for _, it in ipairs(self:Listed()) do
+            if it.id == id then selected = it end
+        end
+        list:Refresh()
+        self:ShowDetail()
+    end
+
     function page:Search()
+        prev:Show()
+        nxt:Show()
         list:Set({})
         list:Empty(tr("Buscando no Workshop…"))
         outside:Hide()
@@ -151,6 +271,7 @@ return function(app, root, screen)
             end
             results = r
             app.ws_results = r
+            self:Heard(r.items)
             self:ShowResults()
         end)
     end
@@ -165,12 +286,44 @@ return function(app, root, screen)
             tr("Instalar"), function()
                 local r = Actions.subscribe(it)
                 if r.ok then
-                    app.subscribed[it.name] = it.title
+                    -- desistiu de sair: os arquivos ainda estão aqui, não há o que baixar
+                    app.subscribed[it.name] = self.installed[it.name] == nil and it.title or nil
+                    app.unsubscribed[it.name] = nil
+                    it.mine = true
                 end
                 app:toast(r.text, r.ok and "ok" or "bad")
                 list:Refresh()
                 self:ShowDetail()
             end)
+    end
+
+    function page:Unsubscribe()
+        local it = selected
+        if Companion.missing(app, it.title, tr("O jogo só sabe cancelar todas as inscrições de uma vez. Uma só, quem pede à Steam é o companheiro. Pelo navegador também dá, na página do mod.")) then
+            return
+        end
+        local e = self.installed[it.name]
+        local on = e ~= nil and e.enabled and e.kind ~= "server"
+        K.confirm(tr("Desinscrever de {1}?", U.truncate(it.title, 30)), tr("A sua conta Steam deixa de seguir o mod, e os arquivos saem do PC quando você fechar o jogo. As configurações dele ficam guardadas.")
+            .. (on and "\n\n" .. tr("Ele está ligado: vai ser desligado também.") or ""), tr("Desinscrever"), function()
+                self.leaving = it.name
+                self:ShowDetail()
+                Workshop.unsubscribe(app, it.id, function(ok, err)
+                    self.leaving = nil
+                    if not ok then
+                        app:toast(tr("Não deu para desinscrever: {1}.", err), "bad")
+                    else
+                        app.unsubscribed[it.name], app.subscribed[it.name] = true, nil
+                        if on then
+                            Actions.set_client(e, false)
+                        end
+                        app:toast(tr("Desinscrito de {1}.", it.title) .. (on and " " .. Actions.when_text() or ""), "ok")
+                    end
+                    screen:Changed()
+                    list:Refresh()
+                    self:ShowDetail()
+                end)
+            end, "big")
     end
 
     function page:Refresh()
@@ -203,7 +356,9 @@ return function(app, root, screen)
     page:Installed()
     root.inst:ListenForEvent("onremove", Workshop.cancel)
     page:Refresh()
-    if results ~= nil then
+    if app.ws_mine then
+        page:Mine(true)
+    elseif results ~= nil then
         page:ShowResults()
     else
         page:Search()

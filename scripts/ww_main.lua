@@ -43,6 +43,7 @@ function App.new(ctx)
     app.bridge = Bridge.new(app.fs, G.get("TheWorld") ~= nil and "client" or "frontend")
     app.store = app.bridge.store
     app.subscribed = {}   -- inscrições feitas nesta sessão: pasta → título
+    app.unsubscribed = {} -- e as canceladas: os arquivos só saem quando o jogo fecha
     app.sent = {}         -- pedidos ainda não vistos no quadro
     app.excluded_set = App.read_excluded(ctx.root)
     app.session = Session.new(app)

@@ -6,6 +6,7 @@
 *.ps1 text eol=crlf
 
 *.png binary
+*.ico binary
 *.tex binary
 *.zip binary
 *.dyn binary

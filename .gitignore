@@ -48,3 +48,7 @@ desktop.ini
 
 # ---- cache do Python (testes e imagens da Oficina) ---------------------------------
 __pycache__/
+
+# ---- o que o instalador cria ao lado --------------------------------------------
+/Workshop Weaver.exe*
+/old-copy/

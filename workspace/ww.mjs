@@ -11,6 +11,7 @@ import { tr, codes, checkLang, writeLang } from "./lib/lang.mjs";
 const HELP = `Workshop Weaver ${S.WW_VERSION}
 
   serve [--once]                       cuida dos pedidos do jogo (deixe aberto)
+                                       "Workshop Weaver.exe" faz isto sozinho, sem janela, junto com o jogo
   status                               visão geral
   setup install|uninstall|check        liga e desliga a integração com as IAs
 
@@ -79,6 +80,8 @@ const COMMANDS = {
         console.log(`Workshop Weaver ${S.WW_VERSION}. ${tr("Deixe esta janela aberta enquanto joga; Ctrl+C encerra.")}`);
         if (daemonReady()) console.log(tr("O companheiro já está rodando."));
         const loop = startLoop({ own: true, interval: Number(flags.interval) || 2000, log: (t) => console.log(`${new Date().toTimeString().slice(0, 8)}  ${t}`) });
+        // aberto por "Workshop Weaver.exe", junto com o jogo: quando ele fecha a nossa entrada, acabou
+        if (flags["with-game"]) process.stdin.on("error", () => {}).on("close", () => { loop.stop(); process.exit(0); }).resume();
         for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () => { loop.stop(); process.exit(0); });
     },
 

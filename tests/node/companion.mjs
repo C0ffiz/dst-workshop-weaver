@@ -86,6 +86,7 @@ await test("abrir a pasta: só de mod que existe, e só se o pedido for de agora
 });
 
 await test("busca do Workshop: responde com o mesmo req, também quando a Steam falha", async () => {
+    const { helper } = await lib("steam"), run = helper.run;
     const real = globalThis.fetch, answer = () => S.readJson("shared/workshop-search.json");
     let url;
     try {
@@ -93,6 +94,13 @@ await test("busca do Workshop: responde com o mesmo req, também quando a Steam 
         game("workshop.search", { req: "a", text: "panela", kind: "client", sort: "trend", page: 2 });
         await Br.processOutbox();
         eq([answer().req, answer().page, answer().total, answer().items.length], ["a", 2, 61, 3]);
+        const first = answer().items[0].id;
+        for (const [list, want] of [[async () => first + "\n", [true, false, false]], [async () => { throw new Error("sem Steam"); }, [null, null, null]]]) {
+            helper.run = list;
+            game("workshop.search", { req: "a2", text: "panela", kind: "client", sort: "trend", page: 2 });
+            await Br.processOutbox();
+            eq(answer().items.map((i) => i.mine), want, "inscrito ou não");
+        }
         ok(url.includes("searchtext=panela") && url.includes("p=2") && url.includes("client_only_mod"), url);
         for (const [req, reply, want] of [
             ["b", async () => new Response("", { status: 429 }), /esperar/], ["c", async () => new Response("", { status: 503 }), /503/],
@@ -103,7 +111,33 @@ await test("busca do Workshop: responde com o mesmo req, também quando a Steam 
             await Br.processOutbox();
             ok(answer().req === req && want.test(answer().error), JSON.stringify(answer()));
         }
-    } finally { globalThis.fetch = real; }
+    } finally { globalThis.fetch = real; helper.run = run; }
+});
+
+await test("só inscritos e desinscrever: a Steam diz quais, a Oficina diz o resto", async () => {
+    const { helper } = await lib("steam"), real = [globalThis.fetch, helper.run], calls = [];
+    const answer = () => S.readJson("shared/workshop-search.json"), done = () => S.readJson("shared/workshop-action.json");
+    try {
+        helper.run = async (...a) => { calls.push(a.join(" ")); return "1111\r\n404\r\n"; };
+        globalThis.fetch = async () => Response.json({ response: { publishedfiledetails: [{ result: 1, publishedfileid: "1111", title: "Pocket Watch", tags: [{ tag: "client_only_mod" }, { tag: "version:1.2" }, { tag: "hud" }], lifetime_subscriptions: 9, file_size: "2048", time_updated: 1700000000, description: "[b]Shows[/b] the time" }, { result: 9, publishedfileid: "404" }] } });
+        game("workshop.mine", { req: "m" });
+        await Br.processOutbox();
+        eq([answer().req, answer().total, answer().items.map((i) => i.id)], ["m", 2, ["1111", "404"]], "o que saiu do ar continua na lista");
+        eq([answer().items[0].style, answer().items[0].version, answer().items[0].desc, answer().items[0].tags, answer().items[0].size], ["client", "1.2", "Shows the time", ["hud"], 2048]);
+        game("workshop.unsubscribe", { req: "u", id: "1111" });
+        await Br.processOutbox();
+        eq([done().req, done().done, calls], ["u", true, ["list", "unsubscribe 1111"]]);
+        game("workshop.unsubscribe", { req: "v", id: "../x" });
+        await Br.processOutbox();
+        ok(done().error && calls.length === 2, "só número");
+        helper.run = async () => { throw new Error("a Steam não está aberta"); };
+        game("workshop.mine", { req: "w" });
+        await Br.processOutbox();
+        ok(answer().req === "w" && /Steam/.test(answer().error), JSON.stringify(answer()));
+        game("workshop.unsubscribe", { req: "z", id: "1111" }, Math.floor(Date.now() / 1000) - 300);
+        await Br.processOutbox();
+        eq(done().req, "v", "pedido velho não vale");
+    } finally { [globalThis.fetch, helper.run] = real; }
 });
 
 await test("versão de mod do Steam: criar, avisar da atualização, unir pelo jogo", async () => {

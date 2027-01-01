@@ -189,7 +189,7 @@ function replaceFile(tmp, p) {
 // Mesmas duas tabelas de scripts/ww_util.lua.
 
 const GAME_FILE = /^(catalog\.json|catalog\.bak\.json|settings\.json|game\/outbox\.jsonl|game\/seen\.json|perf\/.+|log\/crashes\.jsonl|log\/game-errors\.log|dev\/response\.json)$/;
-const FOR_GAME = ["game/inbox.json", "shared/board.json", "shared/index.json", "shared/mods-index.json", "shared/branch-view.json", "shared/workshop-search.json", "dev/request.json"];
+const FOR_GAME = ["game/inbox.json", "shared/board.json", "shared/index.json", "shared/mods-index.json", "shared/branch-view.json", "shared/workshop-search.json", "shared/workshop-action.json", "dev/request.json"];
 // o motor só aceita gravar .json, .txt e .xml
 const flat = (rel) => "weaver." + rel.replaceAll("/", ".") + (rel.endsWith(".json") ? "" : ".txt");
 

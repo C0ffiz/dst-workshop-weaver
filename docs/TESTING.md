@@ -56,6 +56,7 @@ The bench does not replace this. After changing the screens or the hooks:
 5. Performance > Measure. It ends by itself and shows the result.
 6. Turn a client mod on or off and use Reconnect and apply: on a server, from the caves, and in a world you host with and without caves.
 7. My worlds: go to a world with caves, to one without, and between two without. Servers: search, join one, and find it under Visited.
-8. With the companion open (Start menu > Workshop Weaver), write a request on the Assistants page and see it in `state/shared/BOARD.md`.
+8. With the companion open (it opens with the game; or Start menu > Workshop Weaver), write a request on the Assistants page and see it in `state/shared/BOARD.md`.
 9. With the Weaver both from the Workshop and in the `mods` folder, the main menu says so once. `install.ps1` takes the second one out and the tasks are still there.
-10. If something fails: `node workspace/ww.mjs log`.
+10. Workshop page > Subscribed only: unsubscribe from a mod, install it again. Close the game: no `node.exe` of ours stays behind.
+11. If something fails: `node workspace/ww.mjs log`.

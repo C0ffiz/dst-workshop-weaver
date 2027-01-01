@@ -33,6 +33,7 @@ General rules: UTF-8 without BOM, LF line breaks, one JSON entry per line in the
 | `shared/mods-index.json` * | companion | what each mod changes; repeats |
 | `shared/branch-view.json` * | companion | changes of the version open in the Changes window |
 | `shared/workshop-search.json` * | companion | last search asked for by the Workshop page |
+| `shared/workshop-action.json` * | companion | whether the last unsubscription worked |
 | `shared/last-snapshot.json` | companion | last mod list seen in the game |
 | `mods/<mod>/` | companion | `memory.jsonl`, `features.jsonl`, `structure.json` and the generated `.md` files |
 | `agents/<id>/` | companion | each AI's memory and journal |
@@ -69,10 +70,12 @@ The companion applies whatever has a `seq` greater than the last one it read and
 | `branch.commit` | `{folder, message}` saves a point |
 | `branch.restore` | `{folder, id}` goes back to a point |
 | `branch.view` | `{folder, req}`; the answer comes out in `shared/branch-view.json` with the same `req`: `mine`, `theirs` (lines; the 1st letter is `#` file, `@` place, `+`, `-`, space or `!` warning) and `log` |
-| `workshop.search` | `{req, text, kind, sort, page}`; the answer comes out in `shared/workshop-search.json` with the same `req`: `total`, `page` and `items`, or `error` |
+| `workshop.search` | `{req, text, kind, sort, page}`; the answer comes out in `shared/workshop-search.json` with the same `req`: `total`, `page` and `items` (each with `mine`: subscribed or not, `null` if Steam did not say), or `error` |
+| `workshop.mine` | `{req}`; same answer, in the same file, with the account's subscriptions |
+| `workshop.unsubscribe` | `{req, id}`; the answer comes out in `shared/workshop-action.json` with the same `req`: `done` or `error` |
 | `folder.open` | `{mod}` opens the mod's folder in Windows |
 
-`workshop.search` and `folder.open` are only good for 60 s: nobody wants a window opening by itself hours later. Between one round and the next (2 s), the companion looks at the box every 0.25 s, so the answer comes out in about 1 s.
+The `workshop.*` requests and `folder.open` are only good for 60 s: nobody wants a window opening by itself hours later. Between one round and the next (2 s), the companion looks at the box every 0.25 s, so the answer comes out in about 1 s.
 
 The companion writes down the `seq` before applying: if it crashes halfway, the request is not repeated. If one of the player's requests fails, the answer explains why.
 

@@ -7,10 +7,12 @@
 
 local tr = require("ww_lang").tr
 local U = require("ww_util")
+local Mods = require("ww_mods")
 
 local W = {}
 
 W.ANSWER = "shared/workshop-search.json"
+W.ACTION = "shared/workshop-action.json"
 W.PER_PAGE = 30
 W.TIMEOUT = 20 -- o companheiro desiste da Steam em 12
 
@@ -71,51 +73,108 @@ function W.read(r)
                 subs = tonumber(it.subs) or 0, updated = tonumber(it.updated) or 0,
                 size = tonumber(it.size) or 0, votes = tonumber(it.votes) or 0,
             }
+            if type(it.mine) == "boolean" then -- sem isto: a Steam não disse
+                items[#items].mine = it.mine
+            end
         end
     end
     local total = tonumber(r.total) or #items
     return { items = items, total = total, page = tonumber(r.page) or 1, pages = math.max(1, math.ceil(total / W.PER_PAGE)) }
 end
 
-local waiting = nil
+-- os pedidos que esperam resposta, um por arquivo: uma busca nova cancela a anterior, mas não um "desinscrever"
+local waiting = {}
 
--- cb(resultado) ou cb(nil, erro). Uma busca nova cancela a anterior.
+-- cb(resultado) ou cb(nil, erro)
+local function ask(app, file, kind, data, cb)
+    data.req = ("%d-%d"):format(os.time(), math.random(1, 1e6))
+    waiting[file] = { req = data.req, cb = cb, age = 0, clock = 0 }
+    app.bridge:emit(kind, data)
+end
+
 function W.search(app, q, cb)
-    waiting = { req = ("%d-%d"):format(os.time(), math.random(1, 1e6)), cb = cb, age = 0, clock = 0 }
-    app.bridge:emit("workshop.search", {
-        req = waiting.req, text = U.trim(q.text or ""), kind = q.kind, sort = q.sort, page = q.page,
-    })
+    ask(app, W.ANSWER, "workshop.search", { text = U.trim(q.text or ""), kind = q.kind, sort = q.sort, page = q.page }, function(r, err)
+        cb(r ~= nil and W.read(r) or nil, err)
+    end)
+end
+
+-- as inscrições da conta, pela Steam: também as que ainda não baixaram, e sem as que só vieram de um servidor
+function W.mine(app, cb)
+    ask(app, W.ANSWER, "workshop.mine", {}, function(r, err)
+        cb(r ~= nil and W.read(r) or nil, err)
+    end)
+end
+
+-- o jogo só sabe cancelar todas as inscrições de uma vez; uma só, quem pede à Steam é o companheiro
+function W.unsubscribe(app, id, cb)
+    ask(app, W.ACTION, "workshop.unsubscribe", { id = id }, function(r, err)
+        cb(r ~= nil, err)
+    end)
+end
+
+-- o que o jogo já sabe dos mods que vieram da Oficina: aparece na hora, com ou sem companheiro
+function W.here(entries)
+    local items = {}
+    for _, e in ipairs(entries) do
+        local id = e.source == "workshop" and Mods.workshop_id(e.name) or nil
+        if id ~= nil then
+            items[#items + 1] = { id = id, name = e.name, title = e.title, style = e.style, version = e.version ~= "" and e.version or nil, desc = e.description, tags = {}, here = true }
+        end
+    end
+    return items
+end
+
+-- junta os dois: o título e o texto do jogo estão no idioma do jogador; números e datas, só a Steam sabe
+function W.join(here, mine)
+    if mine == nil then
+        return here
+    end
+    local mods, items = {}, {}
+    for _, it in ipairs(here) do
+        mods[it.id] = it
+    end
+    for _, it in ipairs(mine.items) do
+        local h = mods[it.id]
+        if h ~= nil then
+            it.title, it.here = h.title, true
+            it.version, it.style = h.version or it.version, h.style or it.style
+            if h.desc ~= "" then
+                it.desc = h.desc
+            end
+        end
+        items[#items + 1] = it
+    end
+    return items
 end
 
 -- a cada quadro, com a página aberta
 function W.update(app, dt)
-    local w = waiting
-    if w == nil then
-        return
-    end
-    w.age, w.clock = w.age + dt, w.clock + dt
-    if w.clock < 0.25 then
-        return
-    end
-    w.clock = 0
-    -- a resposta anterior continua no arquivo: só vale a pena decodificar a nossa
-    local text = app.store.fs:read(W.ANSWER)
-    local r = text ~= nil and text:find(w.req, 1, true) ~= nil and app.store:read_json(W.ANSWER) or nil
-    if r ~= nil and r.req == w.req then
-        waiting = nil
-        if r.error ~= nil then
-            w.cb(nil, tostring(r.error))
-        else
-            w.cb(W.read(r))
+    for file, w in pairs(waiting) do
+        w.age, w.clock = w.age + dt, w.clock + dt
+        if w.clock >= 0.25 then
+            w.clock = 0
+            -- a resposta anterior continua no arquivo: só vale a pena decodificar a nossa
+            local text = app.store.fs:read(file)
+            local r = text ~= nil and text:find(w.req, 1, true) ~= nil and app.store:read_json(file) or nil
+            if r ~= nil and r.req == w.req then
+                waiting[file] = nil
+                if r.error ~= nil then
+                    w.cb(nil, tostring(r.error))
+                else
+                    w.cb(r)
+                end
+                return -- a resposta pode ter feito outro pedido: a tabela mudou
+            elseif w.age > W.TIMEOUT then
+                waiting[file] = nil
+                w.cb(nil, tr("o companheiro não respondeu. Feche-o e abra de novo"))
+                return
+            end
         end
-    elseif w.age > W.TIMEOUT then
-        waiting = nil
-        w.cb(nil, tr("o companheiro não respondeu. Feche-o e abra de novo"))
     end
 end
 
 function W.cancel()
-    waiting = nil
+    waiting = {}
 end
 
 function W.format_size(bytes)

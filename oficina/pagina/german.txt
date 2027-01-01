@@ -13,7 +13,7 @@ Du spielst schon und willst woandershin? [b]Meine Welten[/b] bringt dich in eine
 [h1]Was sie macht[/h1]
 [list]
 [*][b]Mods[/b]: einschalten, ausschalten und einstellen, mit Hinweis, wenn eine Mod eine andere braucht. Favoriten, Etiketten, Notizen, Gruppen, die zusammen angehen, und [b]Profile[/b], die alles auf einmal wechseln.
-[*][b]Workshop[/b]: zeigt, welche Mods eine neue Version haben, und aktualisiert eine oder alle.
+[*][b]Workshop[/b]: einen Mod oder alle aktualisieren, nur die abonnierten ansehen und suchen, installieren oder abbestellen, ohne das Spiel zu verlassen.
 [*][b]Leistung[/b]: misst, wie viel von jedem Bild an Engine, Spiel und jede Mod geht, und sagt, was aus dem Rahmen fällt.
 [*][b]Diagnose[/b]: zeigt nach einem Absturz, welche Mod schuld war. Der Fehlerbildschirm des Spiels bekommt einen Knopf, der nur diese ausschaltet.
 [*][b]Klei-Sitzung[/b]: erneuert sich selbst, wenn sie im Spiel abläuft. Sonst endet der Weg in die Höhlen mit einem schwarzen Bild.
@@ -26,5 +26,5 @@ Du spielst schon und willst woandershin? [b]Meine Welten[/b] bringt dich in eine
 [list]
 [*]Server-Mods werden pro Welt eingeschaltet, in den Welten, die du hostest. Auf fremden Servern ändern sich nur deine eigenen Client-Mods.
 [*]Deine Listen, Profile und Messungen bleiben auf deinem Computer.
-[*]Alles steckt in diesem Mod. Die Workshop-Suche im Spiel, eigene Versionen von Mods und die KI-Assistenten nutzen zusätzlich den [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]Begleiter[/url], ein kleines kostenloses Programm, das außerhalb des Spiels läuft: Du installierst es mit einem Befehl.
+[*]Alles steckt in diesem Mod. Die Workshop-Suche im Spiel, eigene Versionen von Mods und die KI-Assistenten nutzen zusätzlich den [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]Begleiter[/url], ein kleines kostenloses Programm, das sich mit dem Spiel öffnet und schließt: Du installierst es mit einem Befehl.
 [/list]

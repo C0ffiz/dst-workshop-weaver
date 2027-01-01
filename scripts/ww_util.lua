@@ -2,7 +2,7 @@
 -- Lua 5.1. Carregado por require("ww_util") dentro do mod e pelos testes fora do jogo.
 
 local M = {}
-M.VERSION = "0.5.0"
+M.VERSION = "0.6.0"
 M.GITHUB = "github.com/C0ffiz/dst-workshop-weaver"
 
 M.last_error = nil      -- { label, err, ts } do último erro capturado por safe()
@@ -310,7 +310,7 @@ end
 -- workspace/lib/store.mjs tem as mesmas duas tabelas.
 local OWNED = { "catalog.json", "catalog.bak.json", "settings.json", "game/outbox.jsonl", "game/seen.json", "perf/", "log/crashes.jsonl", "log/game-errors.log", "dev/response.json",
     -- do companheiro para o jogo
-    "game/inbox.json", "shared/board.json", "shared/index.json", "shared/mods-index.json", "shared/branch-view.json", "shared/workshop-search.json", "dev/request.json" }
+    "game/inbox.json", "shared/board.json", "shared/index.json", "shared/mods-index.json", "shared/branch-view.json", "shared/workshop-search.json", "shared/workshop-action.json", "dev/request.json" }
 
 function M.game_file(rel)
     for _, o in ipairs(OWNED) do

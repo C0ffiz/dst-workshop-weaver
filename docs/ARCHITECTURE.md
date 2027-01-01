@@ -2,7 +2,7 @@
 
 Three parts that talk through files. Each one works without the others: without the companion and without AI, the mod still manages mods inside the game (only Workshop search goes to the browser).
 
-The mod comes from the Workshop. The companion lives in a folder of its own, outside the game, and `install.ps1` puts it there.
+The mod comes from the Workshop. The companion lives in a folder of its own, outside the game, and `install.ps1` puts it there (`install.sh` on Linux and macOS).
 
 ```
  GAME (Lua)                      COMPANION (Node)                  AIs
@@ -114,6 +114,12 @@ Until 0.4 there were two Weavers. The companion wrote its answers in `state/`, i
 
 ## The companion's folder
 
-`install.ps1` downloads the repository, leaves out what only the game or the tests use, and keeps `state/` and `workspace/bin/` from before. `workspace/setup.mjs` does the rest, in the player's language: finds the game (`state/game.json`, or the Steam libraries), takes the old copy out of the `mods` folder, creates the Start menu shortcut and connects the AI tools. Nothing is deleted: the old copy goes to `old-copy/`.
+`install.ps1` downloads the repository, leaves out what only the game or the tests use, and keeps `state/` and `workspace/bin/` from before. `workspace/setup.mjs` does the rest, in the player's language: finds the game (`state/game.json`, or the Steam libraries), takes the old copy out of the `mods` folder, creates the Start menu shortcut, writes the launch options and connects the AI tools. Nothing is deleted: the old copy goes to `old-copy/`.
+
+**Opening with the game.** A mod cannot start programs, and a program waiting for the game would be one more thing always running. Steam can start one: the game's launch options become `"…\Workshop Weaver.exe" %command%`. That program (`workspace/launcher/Launcher.cs`) opens the companion without a window, starts the game exactly as Steam asked, waits for it and closes the companion by closing its input. If anything of ours fails, the game still opens. It is compiled on the player's PC, with the compiler that comes with Windows, so there is no `.exe` to download.
+
+`lib/steam.mjs` writes that line. Steam keeps its settings in memory and writes the file when it exits, so it has to be closed first; what was already in the launch options stays, a copy goes to `state/backups/`, and the result is read again before replacing the file. When uninstalling, if the line cannot be taken out, the launcher stays behind: without it the game would not open.
+
+**Subscriptions.** The engine has `SubscribeToMod`, but to unsubscribe only "all of them". The same program asks Steam, through the game's own `steam_api64.dll` (`--steam <dll> list` and `unsubscribe <id>`).
 
 `fs.cpSync` is not used: on Windows, Node 22.23 writes to the wrong folder when the path has an accent, as in `C:\\Users\\João`.

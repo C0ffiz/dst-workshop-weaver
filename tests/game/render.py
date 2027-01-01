@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import struct
 import sys
 import xml.etree.ElementTree as ET
@@ -150,15 +151,18 @@ class Assets:
         return total
 
 
+CJK = "[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]"
+
+
 def wrap_lines(assets, font, size, text, width):
     out = []
     for para in text.split("\n"):
         cur = ""
-        for word in para.split(" "):
-            cand = word if cur == "" else cur + " " + word
+        for word in re.findall(CJK + r"| ?(?:(?!" + CJK + r")[^ ])+| ", para): # chinês não tem espaços: o motor quebra entre as letras
+            cand = word.lstrip(" ") if cur == "" else cur + word
             if cur != "" and assets.text_width(font, size, cand) > width:
                 out.append(cur)
-                cur = word
+                cur = word.lstrip(" ")
             else:
                 cur = cand
         out.append(cur)

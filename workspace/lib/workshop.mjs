@@ -6,6 +6,7 @@
 
 import * as S from "./store.mjs";
 import { tr } from "./lang.mjs";
+import { subscribed } from "./steam.mjs";
 
 export const SORTS = ["textsearch", "trend", "totaluniquesubscribers", "lastupdated", "mostrecent"];
 export const KINDS = { client: "client_only_mod", all_clients: "all_clients_require_mod", server: "server_only_mod" };
@@ -95,19 +96,37 @@ export function gamePage(html, page = 1) {
     if (!r) throw new Error(tr("a página do Workshop mudou de formato"));
     return {
         total: r.total, page,
-        items: r.rows.map((row) => {
-            const m = item(row), tags = (row.tags || []).map((t) => t?.tag ?? t).filter((t) => typeof t === "string");
-            return {
-                id: String(row.publishedfileid), title: plain(row.title) || m.mod, style: STYLE[m.kind] ?? null, version: m.version,
-                tags: tags.filter((t) => !t.endsWith("_mod") && !t.startsWith("version:")),
-                desc: S.isExcluded(m.mod) ? "" : plain(row.short_description ?? row.file_description),
-                subs: m.subscriptions, votes: Number(row.total_votes ?? 0), size: Number(row.file_size ?? 0), updated: Number(row.time_updated ?? 0),
-            };
-        }),
+        items: r.rows.map((row) => gameRow(row, row.short_description ?? row.file_description)),
+    };
+}
+function gameRow(row, text) {
+    const m = item(row), tags = (row.tags || []).map((t) => t?.tag ?? t).filter((t) => typeof t === "string");
+    return {
+        id: String(row.publishedfileid), title: plain(row.title) || m.mod, style: STYLE[m.kind] ?? null, version: m.version,
+        tags: tags.filter((t) => !t.endsWith("_mod") && !t.startsWith("version:")),
+        desc: S.isExcluded(m.mod) ? "" : plain(text),
+        subs: m.subscriptions, votes: Number(row.total_votes ?? 0), size: Number(row.file_size ?? 0), updated: Number(row.time_updated ?? 0),
     };
 }
 
-export const searchForGame = async (q) => gamePage(await fetchPage(q), Math.max(1, q.page || 1));
+// os mods em que a conta está inscrita, com os números da página de cada um. Um que o autor tirou do ar continua na lista
+export async function mineForGame() {
+    const ids = await subscribed(), rows = new Map();
+    for (let i = 0; i < ids.length; i += 100) for (const d of await published(ids.slice(i, i + 100))) if (d.result === 1) rows.set(String(d.publishedfileid), d);
+    return {
+        total: ids.length, page: 1,
+        items: ids.map((id) => ({ ...(rows.has(id) ? gameRow(rows.get(id), item(rows.get(id)).description.slice(0, 500)) : { id, title: "Mod " + id, style: null, version: null, tags: [], desc: "", subs: 0, votes: 0, size: 0, updated: 0 }), mine: true })),
+    };
+}
+
+// junto com a busca, quais deles a conta assina: o jogo também tem em disco os que vieram de servidores. Sem a resposta, null
+export async function searchForGame(q) {
+    const late = new Promise((ok) => setTimeout(ok, 3000, null).unref());
+    const [html, ids] = await Promise.all([fetchPage(q), Promise.race([subscribed().catch(() => null), late])]);
+    const r = gamePage(html, Math.max(1, q.page || 1));
+    for (const it of r.items) it.mine = ids ? ids.includes(it.id) : null;
+    return r;
+}
 
 export async function search(q) {
     const res = parse(await fetchPage(q));
@@ -116,13 +135,17 @@ export async function search(q) {
     return { total: res.total, items: res.items.filter((m) => !S.isExcluded(m.mod)).map((m) => ({ ...m, installed: installed.has(m.mod), description: m.description.slice(0, 220) })) };
 }
 
+async function published(ids) {
+    const body = new URLSearchParams({ itemcount: String(ids.length) });
+    ids.forEach((id, i) => body.set(`publishedfileids[${i}]`, id));
+    let r;
+    try { r = await fetch("https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/", { method: "POST", body, signal: AbortSignal.timeout(12000) }); } catch { throw new Error(tr("não consegui falar com a Steam. Veja a internet")); }
+    if (!r.ok) throw new Error(tr("a Steam não respondeu (código {1})", r.status));
+    return (await r.json())?.response?.publishedfiledetails ?? [];
+}
+
 export async function details(ids) {
     ids = ids.map((x) => String(x).replace(/^workshop-/, "")).filter((x) => /^\d+$/.test(x) && !S.isExcluded("workshop-" + x)).slice(0, 50);
     if (ids.length === 0) throw new Error("informe ao menos um id do Workshop");
-    const body = new URLSearchParams({ itemcount: String(ids.length) });
-    ids.forEach((id, i) => body.set(`publishedfileids[${i}]`, id));
-    const r = await fetch("https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/", { method: "POST", body, signal: AbortSignal.timeout(20000) });
-    if (!r.ok) throw new Error(`o Steam respondeu ${r.status}`);
-    const list = (await r.json())?.response?.publishedfiledetails ?? [];
-    return list.filter((d) => d.result === 1).map((d) => ({ ...item(d), url: "https://steamcommunity.com/sharedfiles/filedetails/?id=" + d.publishedfileid }));
+    return (await published(ids)).filter((d) => d.result === 1).map((d) => ({ ...item(d), url: "https://steamcommunity.com/sharedfiles/filedetails/?id=" + d.publishedfileid }));
 }

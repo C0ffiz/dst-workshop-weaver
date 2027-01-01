@@ -13,7 +13,7 @@ Stai già giocando e vuoi andare altrove? [b]I miei mondi[/b] ti porta in un alt
 [h1]Cosa fa[/h1]
 [list]
 [*][b]Mod[/b]: attiva, disattiva e configura, avvisando quando una mod ne richiede un'altra. Preferite, etichette, note, gruppi che si attivano insieme e [b]profili[/b] che cambiano tutto l'insieme in un colpo.
-[*][b]Workshop[/b]: mostra quali mod hanno una versione nuova e ne aggiorna una o tutte.
+[*][b]Workshop[/b]: aggiorna una mod o tutte, vedi solo quelle a cui sei iscritto, e cerca, installa o annulla l'iscrizione senza uscire dal gioco.
 [*][b]Prestazioni[/b]: misura quanto di ogni fotogramma va al motore, al gioco e a ogni mod, e dice cosa è fuori dal normale.
 [*][b]Diagnostica[/b]: quando una mod fa crashare il gioco, mostra quale. La schermata di errore del gioco riceve un pulsante che disattiva solo quella.
 [*][b]Sessione Klei[/b]: si rinnova da sola se scade mentre giochi. Altrimenti andare nelle caverne finisce in una schermata nera.
@@ -26,5 +26,5 @@ Dal pulsante nel menu principale, dal menu di pausa o con il tasto [b]\[/b], che
 [list]
 [*]Le mod server si attivano per mondo, nei mondi che ospiti. Sul server degli altri cambiano solo le tue mod client.
 [*]Le tue liste, i profili e le misure restano sul tuo computer.
-[*]È tutto in questa mod. La ricerca del Workshop nel gioco, le tue versioni di una mod e gli assistenti IA usano anche il [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]compagno[/url], un piccolo programma gratuito che gira fuori dal gioco: lo installi con un comando.
+[*]È tutto in questa mod. La ricerca del Workshop nel gioco, le tue versioni di una mod e gli assistenti IA usano anche il [url=https://github.com/C0ffiz/dst-workshop-weaver#companion]compagno[/url], un piccolo programma gratuito che si apre e si chiude con il gioco: lo installi con un comando.
 [/list]
